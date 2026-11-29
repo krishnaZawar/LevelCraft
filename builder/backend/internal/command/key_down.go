@@ -1,15 +1,24 @@
+//nolint:dupl
+/*
+The files will see to be duplicate for the commands but the separation is maintained because
+the scope of their work is different and they should not be converted to a factory because that will
+blur the readability of the functionalities.
+
+The suppression of lint is intentional
+*/
 package command
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/inputmanager"
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/logger"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 )
 
-var ls = logger.Get()
+const factory_KeyDownCommandFactory = "KeyDownCommandFactory"
 
 // KeyDownCommand indicates that a keyboard key was pressed and action needs to be taken
 type KeyDownCommand struct {
@@ -25,14 +34,19 @@ func (kdc *KeyDownCommand) GetCommandName() string {
 }
 
 // break down the command into events based on the game semantics
-func (kdc *KeyDownCommand) Handle() error {
+func (kdc *KeyDownCommand) Handle() *diagnostic.Diagnostic {
 	// pass through the interpreter and handle command
 	err := kdc.inputManager.SetInputState(kdc.KeyName, inputmanager.KeyState_Down)
 	if err != nil {
-		ls.ErrorWith(err).Msgf("failed to set key state down for %s", kdc.KeyName)
-		return err
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			fmt.Sprintf("failed to set key state down for %s", kdc.KeyName),
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(kdc.GetCommandName())
 	}
-	return nil
+	return diagnostic.NewDiagnostic(
+		diagnostic.Level_Info,
+		fmt.Sprintf("%s key pressed", kdc.KeyName),
+	).ForAudience(diagnostic.Audience_User)
 }
 
 // CommandFactory to convert request to KeyDownCommand type
@@ -47,10 +61,13 @@ func NewKeyDownCommandFactory(inputManager *inputmanager.InputManager) *KeyDownC
 }
 
 // converts the incoming commandRequest to KeyDownCommand
-func (kdcf *KeyDownCommandFactory) NewCommand(details json.RawMessage) (models.Command, error) {
+func (kdcf *KeyDownCommandFactory) NewCommand(details json.RawMessage) (models.Command, *diagnostic.Diagnostic) {
 	var comm *KeyDownCommand
 	if err := json.Unmarshal(details, &comm); err != nil {
-		return nil, err
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"failed to unmarshal command",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(factory_KeyDownCommandFactory)
 	}
 	comm.inputManager = kdcf.inputmanager
 	return comm, nil

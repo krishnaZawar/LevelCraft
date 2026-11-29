@@ -1,5 +1,7 @@
 package models
 
+import "github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
+
 // The Event is a well defined breakdown of the Command that the system picks up for updates
 type Event interface {
 	// GetEventName is used to specify the name of the Event
@@ -21,5 +23,5 @@ type EventResponse struct {
 // EventHandler is used to handle the corresponding event that occurred
 type EventHandler interface {
 	// Holds the actual logic on what happens when the event occurs
-	Handle(Event, float64) *EventResponse
+	Handle(Event, float64) *diagnostic.Diagnostic
 }

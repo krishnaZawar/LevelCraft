@@ -1,9 +1,8 @@
 package collisionsystem
 
 import (
-	"fmt"
-
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
@@ -11,6 +10,9 @@ import (
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 )
+
+const eventHandler_CollisionHandler = "CollisionHandler"
+const collisionDetectionHandler = "DetectCollisionHandler"
 
 // Stores the overlap detected between the 2 objects
 // all 4 positive 					-> collision occurred
@@ -52,45 +54,81 @@ func NewCollisionSystem(gsm *gamestatemanager.GameStateManager) *CollisionSystem
 }
 
 // Detects collision between pairs via the AABB theorem of geometry
-func (cs *CollisionSystem) DetectCollision(obj1, obj2 *gameobject.Gameobject) bool {
+func (cs *CollisionSystem) DetectCollision(obj1, obj2 *gameobject.Gameobject) (bool, *diagnostic.Diagnostic) {
 	// return if any object longer exists
 	if obj1 == nil || obj2 == nil {
-		return false
+		return false, nil
 	}
 
 	// check both have collider and transform component to proceed with detection
 	comp, ok := obj1.GetComponent(compbase.ComponentName_Collider)
 	if !ok {
-		return false
+		return false, nil
 	}
 	_, ok = comp.(*component.Collider)
 	if !ok {
-		return false
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Collider, obj1.GetID())
+		return false, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(obj1.GetID()).ForComponent(compbase.ComponentName_Collider).
+			AtSource(collisionDetectionHandler)
 	}
 	comp, ok = obj1.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
-		return false
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, obj1.GetID())
+		return false, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_User).WithError(err).
+			ForGameobject(obj1.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(collisionDetectionHandler)
 	}
 	obj1_transformComp, ok := comp.(*component.Transform)
 	if !ok {
-		return false
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, obj1.GetID())
+		return false, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(obj1.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(collisionDetectionHandler)
 	}
 
 	comp, ok = obj2.GetComponent(compbase.ComponentName_Collider)
 	if !ok {
-		return false
+		return false, nil
 	}
 	_, ok = comp.(*component.Collider)
 	if !ok {
-		return false
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Collider, obj2.GetID())
+		return false, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(obj2.GetID()).ForComponent(compbase.ComponentName_Collider).
+			AtSource(collisionDetectionHandler)
 	}
 	comp, ok = obj2.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
-		return false
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, obj2.GetID())
+		return false, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_User).WithError(err).
+			ForGameobject(obj2.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(collisionDetectionHandler)
 	}
 	obj2_transformComp, ok := comp.(*component.Transform)
 	if !ok {
-		return false
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, obj2.GetID())
+		return false, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(obj2.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(collisionDetectionHandler)
 	}
 
 	// detect if the collision occurred between them or not
@@ -99,59 +137,121 @@ func (cs *CollisionSystem) DetectCollision(obj1, obj2 *gameobject.Gameobject) bo
 	xOverlap := min(overlap.Left, overlap.Right)
 	yOverlap := min(overlap.Top, overlap.Bottom)
 
-	return xOverlap > 0 && yOverlap > 0
+	return xOverlap > 0 && yOverlap > 0, nil
 }
 
 // Handle the CollisionOccuredEvent and resolves the collision between them
-func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *models.EventResponse {
+func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagnostic {
 	collidedEvt, ok := evt.(*event.CollisionOccuredEvent)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgExpectedEventTypeNotFound, base.NewErrEventTypeMismatch(base.Event_CollisionOccuredEvent, evt.GetEventName()))
+		err := base.NewErrEventTypeMismatch(base.Event_CollisionOccuredEvent, evt.GetEventName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgExpectedEventTypeNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_CollisionHandler)
 	}
 
 	// fetch gameobjects
 	primary, ok := cs.gsm.GetGameobject(collidedEvt.Obj1_ID)
 	if !ok {
-		return event.NewNonEmittableResponse(false, base.MsgGameobjectNotFound, base.NewErrGameobjectNotFound(collidedEvt.Obj1_ID))
+		err := base.NewErrGameobjectNotFound(collidedEvt.Obj1_ID)
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgGameobjectNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collidedEvt.Obj1_ID).AtSource(eventHandler_CollisionHandler)
 	}
 	secondary, ok := cs.gsm.GetGameobject(collidedEvt.Obj2_ID)
 	if !ok {
-		return event.NewNonEmittableResponse(false, base.MsgGameobjectNotFound, base.NewErrGameobjectNotFound(collidedEvt.Obj2_ID))
+		err := base.NewErrGameobjectNotFound(collidedEvt.Obj2_ID)
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgGameobjectNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collidedEvt.Obj2_ID).AtSource(eventHandler_CollisionHandler)
 	}
 
 	// fetch Collider and Transform components
 	comp, ok := primary.GetComponent(compbase.ComponentName_Collider)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentNotFound(compbase.ComponentName_Collider, collidedEvt.Obj1_ID))
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Collider, primary.GetID())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(primary.GetID()).ForComponent(compbase.ComponentName_Collider).
+			AtSource(eventHandler_CollisionHandler)
 	}
 	primary_colliderComp, ok := comp.(*component.Collider)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Collider, comp.GetComponentName()))
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Collider, comp.GetComponentName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(primary.GetID()).ForComponent(compbase.ComponentName_Collider).
+			AtSource(eventHandler_CollisionHandler)
 	}
 	comp, ok = primary.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentNotFound(compbase.ComponentName_Transform, collidedEvt.Obj1_ID))
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, primary.GetID())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(primary.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(eventHandler_CollisionHandler)
 	}
 	primary_transformComp, ok := comp.(*component.Transform)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName()))
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(primary.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(eventHandler_CollisionHandler)
 	}
 
 	comp, ok = secondary.GetComponent(compbase.ComponentName_Collider)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentNotFound(compbase.ComponentName_Collider, collidedEvt.Obj2_ID))
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Collider, secondary.GetID())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(secondary.GetID()).ForComponent(compbase.ComponentName_Collider).
+			AtSource(eventHandler_CollisionHandler)
 	}
 	secondary_colliderComp, ok := comp.(*component.Collider)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Collider, comp.GetComponentName()))
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Collider, comp.GetComponentName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(secondary.GetID()).ForComponent(compbase.ComponentName_Collider).
+			AtSource(eventHandler_CollisionHandler)
 	}
 	comp, ok = secondary.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentNotFound(compbase.ComponentName_Transform, collidedEvt.Obj2_ID))
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, secondary.GetID())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(secondary.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(eventHandler_CollisionHandler)
 	}
 	secondary_transformComp, ok := comp.(*component.Transform)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName()))
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(secondary.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(eventHandler_CollisionHandler)
 	}
 
 	// check if either is movable, then only it makes sense for resolution
@@ -159,7 +259,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *models.EventResp
 	secondary_movable := !secondary_colliderComp.IsImmovable()
 
 	if !primary_movable && !secondary_movable {
-		return event.NewEmittableResponse(true, fmt.Sprintf("collision resolution skipped as objects %s and %s are marked as immovable", collidedEvt.Obj1_ID, collidedEvt.Obj2_ID), nil)
+		return nil
 	}
 
 	// calculate collision
@@ -169,7 +269,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *models.EventResp
 	yResolution := min(overlap.Top, overlap.Bottom)
 
 	if xResolution <= 0 || yResolution <= 0 {
-		return event.NewEmittableResponse(true, "collision no longer exists, skipping resolution", nil)
+		return nil
 	}
 
 	// resolve collision
@@ -208,7 +308,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *models.EventResp
 		secondary_transformComp.UpdatePosition(xSecondary-dx, ySecondary-dy)
 	}
 
-	return event.NewNonEmittableResponse(true, "collision resolved successfully", nil)
+	return nil
 }
 
 var _ models.EventHandler = &CollisionSystem{}

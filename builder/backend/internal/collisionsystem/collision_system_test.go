@@ -3,12 +3,10 @@ package collisionsystem
 import (
 	"testing"
 
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
-	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
@@ -116,6 +114,7 @@ func Test_DetectCollision(t *testing.T) {
 		obj2_collider  *component.Collider
 
 		collisionOccured bool
+		expectedDiag     *diagnostic.Diagnostic
 	}{
 		{
 			name:             "complete overlap",
@@ -124,6 +123,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(100, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: true,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "no overlap",
@@ -132,6 +132,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(300, 300, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: false,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "partial overlap along x axis",
@@ -140,6 +141,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(150, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: true,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "partial overlap along y axis",
@@ -148,6 +150,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(100, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: true,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "partial overlap along both axis",
@@ -156,6 +159,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(100, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: true,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "a border of both the objects touches",
@@ -164,6 +168,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(200, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: false,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "obj1 transform does not exist",
@@ -172,6 +177,11 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(100, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: false,
+			expectedDiag: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Source:   collisionDetectionHandler,
+				Audience: diagnostic.Audience_User,
+			},
 		},
 		{
 			name:             "obj1 collider does not exist",
@@ -180,6 +190,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(100, 100, 100, 100),
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: false,
+			expectedDiag:     nil,
 		},
 		{
 			name:             "obj2 transform does not exist",
@@ -188,6 +199,11 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   nil,
 			obj2_collider:    component.NewCollider(false),
 			collisionOccured: false,
+			expectedDiag: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Source:   collisionDetectionHandler,
+				Audience: diagnostic.Audience_User,
+			},
 		},
 		{
 			name:             "obj2 collider does not exist",
@@ -196,6 +212,7 @@ func Test_DetectCollision(t *testing.T) {
 			obj2_transform:   component.NewTransform(100, 100, 100, 100),
 			obj2_collider:    nil,
 			collisionOccured: false,
+			expectedDiag:     nil,
 		},
 	}
 
@@ -211,7 +228,12 @@ func Test_DetectCollision(t *testing.T) {
 			_ = obj2.AddComponent(tt.obj2_transform)
 			_ = obj2.AddComponent(tt.obj2_collider)
 
-			collisionOccured := collisionSystem.DetectCollision(obj1, obj2)
+			collisionOccured, diag := collisionSystem.DetectCollision(obj1, obj2)
+			if tt.expectedDiag != nil {
+				assert.Equal(t, tt.expectedDiag.Level, diag.Level)
+				assert.Equal(t, tt.expectedDiag.Source, diag.Source)
+				assert.Equal(t, tt.expectedDiag.Audience, diag.Audience)
+			}
 			assert.Equal(t, tt.collisionOccured, collisionOccured)
 		})
 	}
@@ -232,10 +254,11 @@ func Test_CollisionResolution(t *testing.T) {
 		}
 
 		collisionSystem := NewCollisionSystem(gsm)
-		resp := collisionSystem.Handle(testEvt, test_dt)
+		diag := collisionSystem.Handle(testEvt, test_dt)
 
-		assert.Equal(t, false, resp.Success)
-		assert.Equal(t, base.NewErrEventTypeMismatch(base.Event_CollisionOccuredEvent, testEvt.GetEventName()), resp.Data)
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
+		assert.Equal(t, eventHandler_CollisionHandler, diag.Source)
 	})
 
 	t.Run("both objects present in scene", func(t *testing.T) {
@@ -264,7 +287,7 @@ func Test_CollisionResolution(t *testing.T) {
 			expectedPrimaryTransform   *component.Transform
 			expectedSecondaryTransform *component.Transform
 
-			expectedResponse *models.EventResponse
+			expectedDiagnostic *diagnostic.Diagnostic
 		}{
 
 			{
@@ -275,10 +298,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(300, 300, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "collision between immovable objects",
@@ -288,10 +308,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "left side collision between both movable objects",
@@ -301,10 +318,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(95, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(195, 180, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "right side collision between both movable objects",
@@ -314,10 +328,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(195, 180, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(95, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "top side collision between both movable objects",
@@ -327,10 +338,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 15, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 115, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "bottom side collision between both movable objects",
@@ -340,10 +348,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 205, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 105, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "left side collision between objects where only primary is movable",
@@ -353,10 +358,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(90, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(190, 180, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "right side collision between objects where only primary is movable",
@@ -366,10 +368,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(200, 180, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "top side collision between objects where only primary is movable",
@@ -379,10 +378,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(100, 10, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 110, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "bottom side collision between objects where only primary is movable",
@@ -392,10 +388,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(100, 210, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 110, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "left side collision between objects where only secondary is movable",
@@ -405,10 +398,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(200, 180, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "right side collision between objects where only secondary is movable",
@@ -418,10 +408,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(190, 180, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(90, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "top side collision between objects where only secondary is movable",
@@ -431,10 +418,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 20, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 120, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "bottom side collision between objects where only secondary is movable",
@@ -444,10 +428,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 200, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: true,
-					Data:    nil,
-				},
+				expectedDiagnostic:         nil,
 			},
 			{
 				name:                       "collider is not present on primary object",
@@ -457,9 +438,10 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: false,
-					Data:    base.NewErrComponentNotFound(compbase.ComponentName_Collider, primaryObjID),
+				expectedDiagnostic: &diagnostic.Diagnostic{
+					Level:    diagnostic.Level_Error,
+					Audience: diagnostic.Audience_Developer,
+					Source:   eventHandler_CollisionHandler,
 				},
 			},
 			{
@@ -470,9 +452,10 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          nil,
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: false,
-					Data:    base.NewErrComponentNotFound(compbase.ComponentName_Collider, secondaryObjID),
+				expectedDiagnostic: &diagnostic.Diagnostic{
+					Level:    diagnostic.Level_Error,
+					Audience: diagnostic.Audience_Developer,
+					Source:   eventHandler_CollisionHandler,
 				},
 			},
 			{
@@ -483,9 +466,10 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   nil,
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
-				expectedResponse: &models.EventResponse{
-					Success: false,
-					Data:    base.NewErrComponentNotFound(compbase.ComponentName_Transform, primaryObjID),
+				expectedDiagnostic: &diagnostic.Diagnostic{
+					Level:    diagnostic.Level_Error,
+					Audience: diagnostic.Audience_Developer,
+					Source:   eventHandler_CollisionHandler,
 				},
 			},
 			{
@@ -496,9 +480,10 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: nil,
-				expectedResponse: &models.EventResponse{
-					Success: false,
-					Data:    base.NewErrComponentNotFound(compbase.ComponentName_Transform, secondaryObjID),
+				expectedDiagnostic: &diagnostic.Diagnostic{
+					Level:    diagnostic.Level_Error,
+					Audience: diagnostic.Audience_Developer,
+					Source:   eventHandler_CollisionHandler,
 				},
 			},
 		}
@@ -524,9 +509,14 @@ func Test_CollisionResolution(t *testing.T) {
 					Obj2_ID: secondaryObjID,
 				}
 
-				resp := collisionSystem.Handle(collisionEvt, test_dt)
-				assert.Equal(t, tt.expectedResponse.Success, resp.Success)
-				assert.Equal(t, tt.expectedResponse.Data, resp.Data)
+				diag := collisionSystem.Handle(collisionEvt, test_dt)
+				if tt.expectedDiagnostic != nil {
+					assert.Equal(t, tt.expectedDiagnostic.Level, diag.Level)
+					assert.Equal(t, tt.expectedDiagnostic.Audience, diag.Audience)
+					assert.Equal(t, tt.expectedDiagnostic.Source, diag.Source)
+				} else {
+					assert.Nil(t, diag)
+				}
 
 				assert.Equal(t, tt.expectedPrimaryTransform, tt.initialPrimaryTransform)
 				assert.Equal(t, tt.expectedSecondaryTransform, tt.initialSecondaryTransform)
@@ -551,10 +541,11 @@ func Test_CollisionResolution(t *testing.T) {
 			Obj2_ID: secondaryObjID,
 		}
 
-		resp := collisionSystem.Handle(collisionEvt, test_dt)
+		diag := collisionSystem.Handle(collisionEvt, test_dt)
 
-		assert.Equal(t, false, resp.Success)
-		assert.Equal(t, base.NewErrGameobjectNotFound(primaryObjID), resp.Data)
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
+		assert.Equal(t, eventHandler_CollisionHandler, diag.Source)
 	})
 
 	t.Run("secondary object does not exist", func(t *testing.T) {
@@ -574,9 +565,10 @@ func Test_CollisionResolution(t *testing.T) {
 			Obj2_ID: secondaryObjID,
 		}
 
-		resp := collisionSystem.Handle(collisionEvt, test_dt)
+		diag := collisionSystem.Handle(collisionEvt, test_dt)
 
-		assert.Equal(t, false, resp.Success)
-		assert.Equal(t, base.NewErrGameobjectNotFound(secondaryObjID), resp.Data)
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
+		assert.Equal(t, eventHandler_CollisionHandler, diag.Source)
 	})
 }

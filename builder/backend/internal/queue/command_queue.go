@@ -2,15 +2,16 @@ package queue
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/helper"
 )
 
 var (
-	ErrNoCommandRequestsFound = errors.New("error: No CommandRequests found")
-	ErrFactoryNotFound        = errors.New("error: CommandFactory not found")
+	ErrFactoryNotFound = errors.New("error: CommandFactory not found")
 )
 
 // All the incoming CommandRequests pass through this
@@ -45,19 +46,22 @@ func (cq *CommandQueue) Ingest(req models.CommandRequest) {
 // Return types:
 //   - []Event: all the events that the command should emit
 //   - error : returns error when unable to fetch CommandRequest or the corresponding Factory
-func (cq *CommandQueue) ConsumeCommand() error {
+func (cq *CommandQueue) ConsumeCommand() *diagnostic.Diagnostic {
 	cq.rqMu.Lock()
 	req, ok := cq.requestQueue.Pop()
 	if !ok {
 		cq.rqMu.Unlock()
-		return ErrNoCommandRequestsFound
+		return nil
 	}
 	cq.rqMu.Unlock()
 
 	// fetch the factory for the corresponding CommandRequest
 	factory, ok := cq.decoder.GetValue(req.RequestType)
 	if !ok {
-		return ErrFactoryNotFound
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			fmt.Sprintf("factory not found for %s", req.RequestType),
+		).ForAudience(diagnostic.Audience_Developer).WithError(ErrFactoryNotFound)
 	}
 
 	// fetch Command with all the details

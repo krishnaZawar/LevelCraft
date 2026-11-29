@@ -1,6 +1,7 @@
 package simulationhandler
 
 import (
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 )
@@ -16,5 +17,5 @@ type SimulatorCtx struct {
 type SimulationHandler interface {
 	// runs continuous simulations for that component based on the current game state
 	// optionally emits events for cross component interactions
-	Simulate(SimulatorCtx) ([]models.Event, error)
+	Simulate(SimulatorCtx) ([]models.Event, *diagnostic.Diagnostic)
 }

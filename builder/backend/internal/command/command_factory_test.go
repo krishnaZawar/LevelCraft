@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/controlmanager"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/inputmanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/stretchr/testify/assert"
@@ -14,11 +15,11 @@ func Test_CommandFactory(t *testing.T) {
 	inputManager := &inputmanager.InputManager{}
 	controlManager := &controlmanager.ControlManager{}
 	tests := []struct {
-		name          string
-		factory       models.CommandFactory
-		data          json.RawMessage
-		ExpectedErr   bool
-		ExpectedValue models.Command
+		name               string
+		factory            models.CommandFactory
+		data               json.RawMessage
+		ExpectedDiagnostic *diagnostic.Diagnostic
+		ExpectedValue      models.Command
 	}{
 		{
 			name:    "KeyDownCommandFactoryTest valid marshal",
@@ -26,7 +27,7 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"keyName": "KEY_A"
 			}`),
-			ExpectedErr: false,
+			ExpectedDiagnostic: nil,
 			ExpectedValue: &KeyDownCommand{
 				inputManager: inputManager,
 				KeyName:      "KEY_A",
@@ -38,7 +39,7 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"keyNam": "KEY_A"
 			}`),
-			ExpectedErr: false,
+			ExpectedDiagnostic: nil,
 			ExpectedValue: &KeyDownCommand{
 				inputManager: inputManager,
 			},
@@ -49,7 +50,11 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"keyNam": "KEY_A
 			}`),
-			ExpectedErr:   true,
+			ExpectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   factory_KeyDownCommandFactory,
+			},
 			ExpectedValue: nil,
 		},
 		{
@@ -58,7 +63,7 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"keyName": "KEY_A"
 			}`),
-			ExpectedErr: false,
+			ExpectedDiagnostic: nil,
 			ExpectedValue: &KeyUpCommand{
 				inputManager: inputManager,
 				KeyName:      "KEY_A",
@@ -70,7 +75,7 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"keyNam": "KEY_A"
 			}`),
-			ExpectedErr: false,
+			ExpectedDiagnostic: nil,
 			ExpectedValue: &KeyUpCommand{
 				inputManager: inputManager,
 			},
@@ -81,7 +86,11 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"keyNam": "KEY_A
 			}`),
-			ExpectedErr:   true,
+			ExpectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   factory_KeyUpCommandFactory,
+			},
 			ExpectedValue: nil,
 		},
 		{
@@ -90,7 +99,7 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"executionState": "state"
 			}`),
-			ExpectedErr: false,
+			ExpectedDiagnostic: nil,
 			ExpectedValue: &SetExecutionStateCommand{
 				controlManager: controlManager,
 				ExecutionState: controlmanager.ExecutionState("state"),
@@ -102,7 +111,7 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"executionStat": "KEY_A"
 			}`),
-			ExpectedErr: false,
+			ExpectedDiagnostic: nil,
 			ExpectedValue: &SetExecutionStateCommand{
 				controlManager: controlManager,
 			},
@@ -113,17 +122,23 @@ func Test_CommandFactory(t *testing.T) {
 			data: json.RawMessage(`{
 				"executionState": "KEY_A
 			}`),
-			ExpectedErr:   true,
+			ExpectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   factory_SetExecutionStateCommandFactory,
+			},
 			ExpectedValue: nil,
 		},
 	}
 
 	for _, tt := range tests {
-		comm, err := tt.factory.NewCommand(tt.data)
-		if tt.ExpectedErr {
-			assert.NotNil(t, err)
+		comm, diag := tt.factory.NewCommand(tt.data)
+		if tt.ExpectedDiagnostic != nil {
+			assert.Equal(t, tt.ExpectedDiagnostic.Level, diag.Level)
+			assert.Equal(t, tt.ExpectedDiagnostic.Audience, diag.Audience)
+			assert.Equal(t, tt.ExpectedDiagnostic.Source, diag.Source)
 		} else {
-			assert.Nil(t, err)
+			assert.Nil(t, diag)
 		}
 		assert.Equal(t, tt.ExpectedValue, comm)
 	}

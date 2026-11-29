@@ -4,12 +4,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
-	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
@@ -44,14 +43,14 @@ var compRegistry = component.NewComponentRegistry(inputMapping)
 
 func Test_InputEventGeneratorHandle(t *testing.T) {
 	tests := []struct {
-		name           string
-		objID          string
-		ctxObjID       string
-		input          string
-		comp           component.Component
-		compData       json.RawMessage
-		expectedEvents []models.Event
-		expectedErr    error
+		name               string
+		objID              string
+		ctxObjID           string
+		input              string
+		comp               component.Component
+		compData           json.RawMessage
+		expectedEvents     []models.Event
+		expectedDiagnostic *diagnostic.Diagnostic
 	}{
 		{
 			name:           "component passed is nil",
@@ -61,7 +60,11 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 			comp:           nil,
 			compData:       json.RawMessage(`{}`),
 			expectedEvents: nil,
-			expectedErr:    base.ErrNilComponentPassed,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   eventGenerator_InputMovementEventGenerator,
+			},
 		},
 		{
 			name:           "incompatible component type passed",
@@ -71,7 +74,11 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 			comp:           component.NewTransform(100.0, 100.0, 100.0, 100.0),
 			compData:       json.RawMessage(`{}`),
 			expectedEvents: nil,
-			expectedErr:    base.NewErrComponentTypeMisMatch(compbase.ComponentName_InputMovement, compbase.ComponentName_Transform),
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   eventGenerator_InputMovementEventGenerator,
+			},
 		},
 		{
 			name:           "gameobject not found for context",
@@ -81,7 +88,11 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 			comp:           component.NewInputMovement(inputMapping, 100.0),
 			compData:       json.RawMessage(`{}`),
 			expectedEvents: nil,
-			expectedErr:    base.NewErrGameobjectNotFound("321"),
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   eventGenerator_InputMovementEventGenerator,
+			},
 		},
 		{
 			name:     "valid gameobject state and eventCtx passed",
@@ -102,7 +113,7 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 					MoveY:        0.0,
 				},
 			},
-			expectedErr: nil,
+			expectedDiagnostic: nil,
 		},
 	}
 
@@ -129,9 +140,15 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 				InputKey:     tt.input,
 			}
 
-			events, err := generator.GenerateEvents(eventCtx)
+			events, diag := generator.GenerateEvents(eventCtx)
 			assert.ElementsMatch(t, tt.expectedEvents, events)
-			assert.Equal(t, tt.expectedErr, err)
+			if tt.expectedDiagnostic != nil {
+				assert.Equal(t, tt.expectedDiagnostic.Level, diag.Level)
+				assert.Equal(t, tt.expectedDiagnostic.Audience, diag.Audience)
+				assert.Equal(t, tt.expectedDiagnostic.Source, diag.Source)
+			} else {
+				assert.Nil(t, diag)
+			}
 		})
 	}
 }
