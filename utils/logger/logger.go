@@ -22,7 +22,7 @@ func New(serviceName string) *Logger {
 	}
 }
 
-func newWithOutput(serviceName string, writer io.Writer) *Logger {
+func NewWithOutput(serviceName string, writer io.Writer) *Logger {
 	return &Logger{
 		logger.New(serviceName, writer),
 	}
@@ -52,3 +52,5 @@ func (logger *Logger) Error() *logger.LogEvent {
 func (logger *Logger) ErrorWith(err error) *logger.LogEvent {
 	return logger.ls.Error().WithMetadata(labelErr, err.Error())
 }
+
+type LogEvent = logger.LogEvent
