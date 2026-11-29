@@ -4,12 +4,15 @@ import (
 	"math"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 )
+
+const simulationHandler_ObjectFollowSimulator = "ObjectFollowSimulator"
 
 // Runs the simulations the ObjectFollow component is intended to do
 type ObjectFollowSimulator struct {
@@ -22,18 +25,35 @@ func NewObjectFollowSimulator(gsm *gamestatemanager.GameStateManager) *ObjectFol
 	}
 }
 
-func (ofs *ObjectFollowSimulator) Simulate(ctx SimulatorCtx) ([]models.Event, error) {
+func (ofs *ObjectFollowSimulator) Simulate(ctx SimulatorCtx) ([]models.Event, *diagnostic.Diagnostic) {
 	if ctx.Component == nil {
-		return nil, base.ErrNilComponentPassed
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"nil component passed",
+		).ForAudience(diagnostic.Audience_Developer).
+			WithError(base.ErrNilComponentPassed).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 	objectFollowComp, ok := ctx.Component.(*component.ObjectFollow)
 	if !ok {
-		return nil, base.NewErrComponentTypeMisMatch(compbase.ComponentName_ObjectFollow, ctx.Component.GetComponentName())
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_ObjectFollow, ctx.Component.GetComponentName())
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"component type mismatch",
+		).ForAudience(diagnostic.Audience_Developer).
+			WithError(err).ForGameobject(ctx.GameobjectID).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 
 	followerObj, ok := ofs.gsm.GetGameobject(ctx.GameobjectID)
 	if !ok {
-		return nil, base.NewErrGameobjectNotFound(ctx.GameobjectID)
+		err := base.NewErrGameobjectNotFound(ctx.GameobjectID)
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"gameobject not found",
+		).ForAudience(diagnostic.Audience_Developer).
+			WithError(err).ForGameobject(ctx.GameobjectID).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 
 	// verify target exists
@@ -50,20 +70,44 @@ func (ofs *ObjectFollowSimulator) Simulate(ctx SimulatorCtx) ([]models.Event, er
 	// fetch transforms for calculations
 	comp, found := followerObj.GetComponent(compbase.ComponentName_Transform)
 	if !found {
-		return nil, base.NewErrComponentNotFound(compbase.ComponentName_Transform, followerObj.GetID())
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, followerObj.GetID())
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"component not found",
+		).ForAudience(diagnostic.Audience_User).
+			WithError(err).ForGameobject(followerObj.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 	followerTransform, ok := comp.(*component.Transform)
 	if !ok {
-		return nil, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"component type mismatch",
+		).ForAudience(diagnostic.Audience_Developer).
+			WithError(err).ForGameobject(followerObj.GetID()).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 
 	comp, found = targetObj.GetComponent(compbase.ComponentName_Transform)
 	if !found {
-		return nil, base.NewErrComponentNotFound(compbase.ComponentName_Transform, targetObj.GetID())
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, targetObj.GetID())
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"component not found",
+		).ForAudience(diagnostic.Audience_User).
+			WithError(err).ForGameobject(targetObj.GetID()).ForComponent(compbase.ComponentName_Transform).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 	targetTransform, ok := comp.(*component.Transform)
 	if !ok {
-		return nil, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"component type mismatch",
+		).ForAudience(diagnostic.Audience_Developer).
+			WithError(err).ForGameobject(targetObj.GetID()).
+			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 
 	followerX, followerY := followerTransform.GetPosition()

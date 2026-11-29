@@ -3,7 +3,8 @@ package inputmanager
 import (
 	"errors"
 
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/logger"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic/logger"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 )
 
@@ -100,7 +101,14 @@ func (im *InputManager) GetAllStates() map[string]KeyState {
 func newSingleton() *InputManager {
 	mapping, err := input.LoadMapping()
 	if err != nil {
-		ls.ErrorWith(err).Msg("failed to load input mapping")
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Error,
+				"failed to load input mapping",
+			).
+				ForAudience(diagnostic.Audience_Developer).
+				WithError(err),
+		)
 		return &InputManager{}
 	}
 	return NewInputManager(mapping)

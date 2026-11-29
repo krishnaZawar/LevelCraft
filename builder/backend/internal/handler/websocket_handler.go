@@ -2,9 +2,11 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/gofiber/contrib/websocket"
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/logger"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic/logger"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/queue"
 	"github.com/krishnaZawar/LevelCraft/utils/helper"
@@ -13,10 +15,20 @@ import (
 var ls = logger.Get()
 
 func HandleCommandRequests(c *websocket.Conn) {
-	ls.Info().Msg("client connected")
+	ls.Handle(
+		diagnostic.NewDiagnostic(
+			diagnostic.Level_Info,
+			"client connected",
+		).ForAudience(diagnostic.Audience_Developer),
+	)
 
 	defer func() {
-		ls.Info().Msg("client disconnected")
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Info,
+				"client disconnected",
+			).ForAudience(diagnostic.Audience_Developer),
+		)
 		_ = c.Close()
 	}()
 
@@ -27,7 +39,12 @@ func HandleCommandRequests(c *websocket.Conn) {
 
 	err := <-errCh
 	if err != nil {
-		ls.ErrorWith(err).Msg("connection closed")
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Error,
+				"connection closed",
+			).ForAudience(diagnostic.Audience_Developer).WithError(err),
+		)
 	}
 }
 
@@ -54,18 +71,33 @@ func readLoopIter(c *websocket.Conn, cmdQueue *queue.CommandQueue) error {
 		return err
 	}
 	if messageType != websocket.TextMessage {
-		ls.Warn().Msg("messageType received is invalid")
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Warn,
+				"messageType received is invalid",
+			).ForAudience(diagnostic.Audience_Developer),
+		)
 		return nil
 	}
 
 	var req *models.CommandRequest
 	err = json.Unmarshal(msg, &req)
 	if err != nil {
-		ls.ErrorWith(err).Msg("JSON unmarshalling failed")
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Error,
+				"JSON unmarshalling failed",
+			).ForAudience(diagnostic.Audience_Developer).WithError(err),
+		)
 		return nil
 	}
 
-	ls.Info().Msgf("CommandRequest of type %s received", req.RequestType)
+	ls.Handle(
+		diagnostic.NewDiagnostic(
+			diagnostic.Level_Info,
+			fmt.Sprintf("CommandRequest of type %s received", req.RequestType),
+		).ForAudience(diagnostic.Audience_Developer),
+	)
 	cmdQueue.Ingest(*req)
 	return nil
 }
@@ -94,7 +126,12 @@ func writeLoopIter(c *websocket.Conn, respQueue *helper.Queue[models.EventRespon
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {
-		ls.ErrorWith(err).Msg("failed to marshal response")
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Error,
+				"failed to marshal response",
+			).ForAudience(diagnostic.Audience_Developer).WithError(err),
+		)
 		return nil
 	}
 	err = c.WriteMessage(websocket.TextMessage, data)

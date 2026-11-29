@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
@@ -55,11 +56,13 @@ func Test_MoveEventHandler(t *testing.T) {
 			},
 		}
 
-		resp := handler.Handle(evt, 1)
+		diag := handler.Handle(evt, 1)
 
-		assert.Equal(t, false, resp.Success)
-		assert.Equal(t, base.MsgExpectedEventTypeNotFound, resp.Msg)
-		assert.Equal(t, base.NewErrEventTypeMismatch(base.Event_MoveEvent, evt.GetEventName()), resp.Data)
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
+		assert.Equal(t, base.MsgExpectedEventTypeNotFound, diag.Message)
+		assert.Equal(t, base.NewErrEventTypeMismatch(base.Event_MoveEvent, evt.GetEventName()), diag.Err)
+		assert.Equal(t, eventHandler_moveEventHandler, diag.Source)
 	})
 
 	t.Run("gameobject does not exist", func(t *testing.T) {
@@ -73,11 +76,14 @@ func Test_MoveEventHandler(t *testing.T) {
 			MoveY:        dispY,
 		}
 
-		resp := handler.Handle(evt, dt)
+		diag := handler.Handle(evt, dt)
 
-		assert.Equal(t, false, resp.Success)
-		assert.Equal(t, base.MsgGameobjectNotFound, resp.Msg)
-		assert.Equal(t, base.NewErrGameobjectNotFound(objID), resp.Data)
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
+		assert.Equal(t, base.MsgGameobjectNotFound, diag.Message)
+		assert.Equal(t, base.NewErrGameobjectNotFound(objID), diag.Err)
+		assert.Equal(t, objID, diag.GameobjectID)
+		assert.Equal(t, eventHandler_moveEventHandler, diag.Source)
 	})
 
 	t.Run("transform component on gameobject does not exist", func(t *testing.T) {
@@ -95,11 +101,15 @@ func Test_MoveEventHandler(t *testing.T) {
 			MoveY:        dispY,
 		}
 
-		resp := handler.Handle(evt, dt)
+		diag := handler.Handle(evt, dt)
 
-		assert.Equal(t, false, resp.Success)
-		assert.Equal(t, base.MsgComponentNotFound, resp.Msg)
-		assert.Equal(t, base.NewErrComponentNotFound(compbase.ComponentName_Transform, obj.GetID()), resp.Data)
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_User, diag.Audience)
+		assert.Equal(t, base.MsgComponentNotFound, diag.Message)
+		assert.Equal(t, base.NewErrComponentNotFound(compbase.ComponentName_Transform, obj.GetID()), diag.Err)
+		assert.Equal(t, obj.GetID(), diag.GameobjectID)
+		assert.Equal(t, compbase.ComponentName_Transform, diag.ComponentName)
+		assert.Equal(t, eventHandler_moveEventHandler, diag.Source)
 	})
 
 	t.Run("valid event and update", func(t *testing.T) {
@@ -120,10 +130,8 @@ func Test_MoveEventHandler(t *testing.T) {
 			MoveY:        dispY,
 		}
 
-		resp := handler.Handle(evt, dt)
-
-		assert.Equal(t, true, resp.Success)
-		assert.Nil(t, resp.Data)
+		diag := handler.Handle(evt, dt)
+		assert.Nil(t, diag)
 
 		comp, found := obj.GetComponent(compbase.ComponentName_Transform)
 		assert.Equal(t, true, found)

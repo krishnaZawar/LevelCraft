@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
@@ -26,7 +27,7 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 		followerID         string
 		followerObjDetails gameobject.GameobjectDetails
 		targetObjDetails   gameobject.GameobjectDetails
-		expectedErr        bool
+		expectedDiagnostic *diagnostic.Diagnostic
 		expectedEvents     []models.Event
 	}{
 		{
@@ -39,7 +40,11 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 			targetObjDetails: gameobject.GameobjectDetails{
 				Id: "target",
 			},
-			expectedErr:    true,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   simulationHandler_ObjectFollowSimulator,
+			},
 			expectedEvents: nil,
 		},
 		{
@@ -52,7 +57,11 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 			targetObjDetails: gameobject.GameobjectDetails{
 				Id: "target",
 			},
-			expectedErr:    true,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   simulationHandler_ObjectFollowSimulator,
+			},
 			expectedEvents: nil,
 		},
 		{
@@ -65,7 +74,11 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 			targetObjDetails: gameobject.GameobjectDetails{
 				Id: "target",
 			},
-			expectedErr:    true,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+				Source:   simulationHandler_ObjectFollowSimulator,
+			},
 			expectedEvents: nil,
 		},
 		{
@@ -78,8 +91,8 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 			targetObjDetails: gameobject.GameobjectDetails{
 				Id: "target",
 			},
-			expectedErr:    false,
-			expectedEvents: []models.Event{},
+			expectedDiagnostic: nil,
+			expectedEvents:     []models.Event{},
 		},
 		{
 			name:       "follower transform does not exist",
@@ -102,7 +115,11 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 					},
 				},
 			},
-			expectedErr:    true,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_User,
+				Source:   simulationHandler_ObjectFollowSimulator,
+			},
 			expectedEvents: nil,
 		},
 		{
@@ -126,7 +143,11 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 			targetObjDetails: gameobject.GameobjectDetails{
 				Id: "target",
 			},
-			expectedErr:    true,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_User,
+				Source:   simulationHandler_ObjectFollowSimulator,
+			},
 			expectedEvents: nil,
 		},
 		{
@@ -161,8 +182,8 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 					},
 				},
 			},
-			expectedErr:    false,
-			expectedEvents: []models.Event{},
+			expectedDiagnostic: nil,
+			expectedEvents:     []models.Event{},
 		},
 		{
 			name:       "generate valid events for movement",
@@ -196,7 +217,7 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 					},
 				},
 			},
-			expectedErr: false,
+			expectedDiagnostic: nil,
 			expectedEvents: []models.Event{
 				&event.MoveEvent{
 					GameobjectID: "follower",
@@ -230,11 +251,13 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 				Dt:           dt,
 			}
 
-			evts, err := simulator.Simulate(simulationCtx)
-			if tt.expectedErr {
-				assert.NotNil(t, err)
+			evts, diag := simulator.Simulate(simulationCtx)
+			if tt.expectedDiagnostic != nil {
+				assert.Equal(t, tt.expectedDiagnostic.Level, diag.Level)
+				assert.Equal(t, tt.expectedDiagnostic.Audience, diag.Audience)
+				assert.Equal(t, tt.expectedDiagnostic.Source, diag.Source)
 			} else {
-				assert.Nil(t, err)
+				assert.Nil(t, diag)
 			}
 			assert.ElementsMatch(t, tt.expectedEvents, evts)
 		})

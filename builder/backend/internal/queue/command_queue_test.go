@@ -6,28 +6,29 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/helper"
 	"github.com/stretchr/testify/assert"
 )
 
 type MockCommandFactory struct {
-	mockNewCommand func(json.RawMessage) (models.Command, error)
+	mockNewCommand func(json.RawMessage) (models.Command, *diagnostic.Diagnostic)
 }
 
-func (mcf *MockCommandFactory) NewCommand(details json.RawMessage) (models.Command, error) {
+func (mcf *MockCommandFactory) NewCommand(details json.RawMessage) (models.Command, *diagnostic.Diagnostic) {
 	return mcf.mockNewCommand(details)
 }
 
 type MockCommand struct {
 	mockGetCommandName func() string
-	mockHandle         func() error
+	mockHandle         func() *diagnostic.Diagnostic
 }
 
 func (mc *MockCommand) GetCommandName() string {
 	return mc.mockGetCommandName()
 }
-func (mc *MockCommand) Handle() error {
+func (mc *MockCommand) Handle() *diagnostic.Diagnostic {
 	return mc.mockHandle()
 }
 
@@ -59,19 +60,22 @@ var (
 		mockGetCommandName: func() string {
 			return command1
 		},
-		mockHandle: func() error {
+		mockHandle: func() *diagnostic.Diagnostic {
 			return nil
 		},
 	}
 
 	cf1 = &MockCommandFactory{
-		mockNewCommand: func(d json.RawMessage) (models.Command, error) {
+		mockNewCommand: func(d json.RawMessage) (models.Command, *diagnostic.Diagnostic) {
 			return c1, nil
 		},
 	}
 	cf2 = &MockCommandFactory{
-		mockNewCommand: func(d json.RawMessage) (models.Command, error) {
-			return nil, errors.New(factoryErr)
+		mockNewCommand: func(d json.RawMessage) (models.Command, *diagnostic.Diagnostic) {
+			return nil, diagnostic.NewDiagnostic(
+				diagnostic.Level_Error,
+				"factory error",
+			).WithError(errors.New(factoryErr))
 		},
 	}
 )
@@ -107,8 +111,8 @@ func Test_ConsumeCommand(t *testing.T) {
 	cq := NewCommandQueue(NewTestDecoder())
 
 	t.Run("consume from empty queue", func(t *testing.T) {
-		err := cq.ConsumeCommand()
-		assert.Equal(t, err, ErrNoCommandRequestsFound)
+		diag := cq.ConsumeCommand()
+		assert.Nil(t, diag)
 	})
 
 	t.Run("consume invalid command", func(t *testing.T) {
@@ -117,8 +121,10 @@ func Test_ConsumeCommand(t *testing.T) {
 			RequestDetails: []byte{},
 		}
 		cq.Ingest(invalidReq)
-		err := cq.ConsumeCommand()
-		assert.Equal(t, err, ErrFactoryNotFound)
+		diag := cq.ConsumeCommand()
+		assert.Equal(t, diagnostic.Level_Error, diag.Level)
+		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
+		assert.Equal(t, ErrFactoryNotFound, diag.Err)
 	})
 
 	t.Run("consume valid command", func(t *testing.T) {
@@ -129,8 +135,8 @@ func Test_ConsumeCommand(t *testing.T) {
 
 		cq.Ingest(req)
 
-		err := cq.ConsumeCommand()
-		assert.Nil(t, err)
+		diag := cq.ConsumeCommand()
+		assert.Nil(t, diag)
 	})
 
 	t.Run("test error from factory", func(t *testing.T) {
@@ -144,8 +150,8 @@ func Test_ConsumeCommand(t *testing.T) {
 		}
 		cq.Ingest(req)
 
-		err := cq.ConsumeCommand()
-		assert.NotNil(t, err)
+		diag := cq.ConsumeCommand()
+		assert.NotNil(t, diag)
 	})
 }
 
@@ -197,9 +203,9 @@ func Test_ConcurrentPushPop(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := 1; i <= requests; i++ {
-				err := cq.ConsumeCommand()
+				diag := cq.ConsumeCommand()
 				resMu.Lock()
-				if err != nil {
+				if diag != nil {
 					res.Incorrect++
 				} else {
 					res.Correct++

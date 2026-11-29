@@ -1,11 +1,13 @@
 package handler
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/collisionsystem"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/controlmanager"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/eventgenerator"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/eventmanager"
@@ -49,11 +51,8 @@ func GameLoop() {
 		// process commands and update states
 		commandsProcessed := 0
 		for cmdQueue.Length() > 0 && commandsProcessed < base.MaxCommandsProcessablePerFrame {
-			err := cmdQueue.ConsumeCommand()
-			if err != nil {
-				ls.ErrorWith(err).Msg("command consumption failed")
-				continue
-			}
+			diag := cmdQueue.ConsumeCommand()
+			ls.Handle(diag)
 			commandsProcessed++
 		}
 
@@ -73,7 +72,12 @@ func GameLoop() {
 						if comp.HandlesInput(input) {
 							generator, found := evtGeneratorRegistry.GetValue(comp.GetComponentName())
 							if !found {
-								ls.Warn().Msgf("generator for component %s not found", comp.GetComponentName())
+								ls.Handle(
+									diagnostic.NewDiagnostic(
+										diagnostic.Level_Warn,
+										fmt.Sprintf("generator for component %s not found", comp.GetComponentName()),
+									).ForAudience(diagnostic.Audience_Developer).ForComponent(comp.GetComponentName()),
+								)
 								continue
 							}
 							eventCtx := eventgenerator.EventGeneratorCtx{
@@ -81,9 +85,9 @@ func GameLoop() {
 								Component:    comp,
 								InputKey:     input,
 							}
-							events, err := generator.GenerateEvents(eventCtx)
-							if err != nil {
-								ls.ErrorWith(err).Msgf("failed to generate events from component %s for ctx %+v", comp.GetComponentName(), eventCtx)
+							events, diag := generator.GenerateEvents(eventCtx)
+							if diag != nil {
+								ls.Handle(diag)
 								continue
 							}
 							for _, event := range events {
@@ -112,9 +116,9 @@ func GameLoop() {
 						Component:    comp,
 						Dt:           dt,
 					}
-					events, err := handler.Simulate(simulationCtx)
-					if err != nil {
-						ls.ErrorWith(err).Msgf("failed to generate events from component %s for ctx %+v", comp.GetComponentName(), simulationCtx)
+					events, diag := handler.Simulate(simulationCtx)
+					if diag != nil {
+						ls.Handle(diag)
 						continue
 					}
 					for _, event := range events {
@@ -130,7 +134,9 @@ func GameLoop() {
 			gameobjects = gamestateManager.ListGameobjects()
 			for outerIdx := 0; outerIdx < len(gameobjects); outerIdx++ {
 				for innerIdx := outerIdx + 1; innerIdx < len(gameobjects); innerIdx++ {
-					if collisionSystem.DetectCollision(gameobjects[innerIdx], gameobjects[outerIdx]) {
+					detected, diag := collisionSystem.DetectCollision(gameobjects[innerIdx], gameobjects[outerIdx])
+					ls.Handle(diag)
+					if detected {
 						/*
 							Ingest the event in both the queues so that the resolution can be done on priority without hindrance of maxProcessing from a separate queue.
 							While the main eventQueue can listen for the CollisionOccuredEvent and trigger the respective component handlers.
@@ -154,10 +160,8 @@ func GameLoop() {
 				if err != nil {
 					continue
 				}
-				resp := collisionSystem.Handle(event, dt)
-				if !resp.Success {
-					ls.Warn().Msgf("collision resolution failed, event: %+v, resp: %+v", event, resp)
-				}
+				diag := collisionSystem.Handle(event, dt)
+				ls.Handle(diag)
 			}
 
 			// process pending events
@@ -190,14 +194,17 @@ func processEvents(
 		}
 		handlers, found := evtManager.GetHandler(event.GetEventName())
 		if !found {
-			ls.Error().Msgf("failed to get handler for event %s", event.GetEventName())
+			ls.Handle(
+				diagnostic.NewDiagnostic(
+					diagnostic.Level_Error,
+					"no handler found for event",
+				).ForAudience(diagnostic.Audience_Developer).WithError(err),
+			)
 			continue
 		}
 		for _, handler := range handlers {
-			resp := handler.Handle(event, dt)
-			if !resp.Success {
-				ls.Warn().Msgf("event failed, event: %+v, resp: %+v", event, resp)
-			}
+			diag := handler.Handle(event, dt)
+			ls.Handle(diag)
 		}
 		eventsProcessed++
 	}

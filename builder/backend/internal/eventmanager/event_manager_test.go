@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
-	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/eventhandler"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
@@ -12,10 +12,10 @@ import (
 )
 
 type MockEventHandler struct {
-	mockHandle func(models.Event, float64) *models.EventResponse
+	mockHandle func(models.Event, float64) *diagnostic.Diagnostic
 }
 
-func (meh *MockEventHandler) Handle(evt models.Event, dt float64) *models.EventResponse {
+func (meh *MockEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Diagnostic {
 	return meh.mockHandle(evt, dt)
 }
 
@@ -56,8 +56,11 @@ func Test_EventManager(t *testing.T) {
 
 	name := "temp"
 	handler := &MockEventHandler{
-		mockHandle: func(e models.Event, dt float64) *models.EventResponse {
-			return event.NewEmittableResponse(true, "dummy resp", nil)
+		mockHandle: func(e models.Event, dt float64) *diagnostic.Diagnostic {
+			return &diagnostic.Diagnostic{
+				Level:   diagnostic.Level_Info,
+				Message: "dummy resp",
+			}
 		},
 	}
 

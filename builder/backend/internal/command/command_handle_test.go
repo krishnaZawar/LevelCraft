@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/controlmanager"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/inputmanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
@@ -70,7 +71,7 @@ func Test_KeyCommandHandles(t *testing.T) {
 		createComm                  func(im *inputmanager.InputManager) models.Command
 		expectedInitialFetchErr     bool
 		expectedFetchErrAfterHandle bool
-		expectedHandleErr           bool
+		expectedDiagnostic          *diagnostic.Diagnostic
 		expectedInitialKeyState     inputmanager.KeyState
 		expectedFinalKeyState       inputmanager.KeyState
 	}{
@@ -85,9 +86,12 @@ func Test_KeyCommandHandles(t *testing.T) {
 			},
 			expectedInitialFetchErr:     false,
 			expectedFetchErrAfterHandle: false,
-			expectedHandleErr:           false,
-			expectedInitialKeyState:     inputmanager.KeyState_Up,
-			expectedFinalKeyState:       inputmanager.KeyState_Down,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Info,
+				Audience: diagnostic.Audience_User,
+			},
+			expectedInitialKeyState: inputmanager.KeyState_Up,
+			expectedFinalKeyState:   inputmanager.KeyState_Down,
 		},
 		{
 			name:    "KeyDownCommandTest invalid data to handle function",
@@ -100,9 +104,12 @@ func Test_KeyCommandHandles(t *testing.T) {
 			},
 			expectedInitialFetchErr:     true,
 			expectedFetchErrAfterHandle: true,
-			expectedHandleErr:           true,
-			expectedInitialKeyState:     inputmanager.KeyState_Null,
-			expectedFinalKeyState:       inputmanager.KeyState_Null,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+			},
+			expectedInitialKeyState: inputmanager.KeyState_Null,
+			expectedFinalKeyState:   inputmanager.KeyState_Null,
 		},
 		{
 			name:    "KeyUpCommandTest valid data to handle function",
@@ -115,9 +122,12 @@ func Test_KeyCommandHandles(t *testing.T) {
 			},
 			expectedInitialFetchErr:     false,
 			expectedFetchErrAfterHandle: false,
-			expectedHandleErr:           false,
-			expectedInitialKeyState:     inputmanager.KeyState_Up,
-			expectedFinalKeyState:       inputmanager.KeyState_Up,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Info,
+				Audience: diagnostic.Audience_User,
+			},
+			expectedInitialKeyState: inputmanager.KeyState_Up,
+			expectedFinalKeyState:   inputmanager.KeyState_Up,
 		},
 		{
 			name:    "KeyUpCommandTest invalid data to handle function",
@@ -130,9 +140,12 @@ func Test_KeyCommandHandles(t *testing.T) {
 			},
 			expectedInitialFetchErr:     true,
 			expectedFetchErrAfterHandle: true,
-			expectedHandleErr:           true,
-			expectedInitialKeyState:     inputmanager.KeyState_Null,
-			expectedFinalKeyState:       inputmanager.KeyState_Null,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+			},
+			expectedInitialKeyState: inputmanager.KeyState_Null,
+			expectedFinalKeyState:   inputmanager.KeyState_Null,
 		},
 	}
 	for _, tt := range tests {
@@ -148,11 +161,12 @@ func Test_KeyCommandHandles(t *testing.T) {
 			}
 			assert.Equal(t, tt.expectedInitialKeyState, val)
 
-			err = comm.Handle()
-			if tt.expectedHandleErr {
-				assert.NotNil(t, err)
+			diag := comm.Handle()
+			if tt.expectedDiagnostic != nil {
+				assert.Equal(t, tt.expectedDiagnostic.Level, diag.Level)
+				assert.Equal(t, tt.expectedDiagnostic.Audience, diag.Audience)
 			} else {
-				assert.Nil(t, err)
+				assert.Nil(t, diag)
 			}
 
 			val, err = inputManager.GetInputState(tt.keyName)
@@ -171,7 +185,7 @@ func Test_ExecutionStateCommandHandles(t *testing.T) {
 	tests := []struct {
 		name                        string
 		createComm                  func(cm *controlmanager.ControlManager) models.Command
-		expectedHandleErr           bool
+		expectedDiagnostic          *diagnostic.Diagnostic
 		expectedFinalExecutionState controlmanager.ExecutionState
 	}{
 		{
@@ -182,7 +196,10 @@ func Test_ExecutionStateCommandHandles(t *testing.T) {
 					controlManager: cm,
 				}
 			},
-			expectedHandleErr:           false,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Info,
+				Audience: diagnostic.Audience_User,
+			},
 			expectedFinalExecutionState: controlmanager.ExecutionState_Active,
 		},
 		{
@@ -193,7 +210,10 @@ func Test_ExecutionStateCommandHandles(t *testing.T) {
 					controlManager: cm,
 				}
 			},
-			expectedHandleErr:           true,
+			expectedDiagnostic: &diagnostic.Diagnostic{
+				Level:    diagnostic.Level_Error,
+				Audience: diagnostic.Audience_Developer,
+			},
 			expectedFinalExecutionState: defaultExecutionState,
 		},
 	}
@@ -204,11 +224,12 @@ func Test_ExecutionStateCommandHandles(t *testing.T) {
 
 			comm := tt.createComm(cm)
 
-			err := comm.Handle()
-			if tt.expectedHandleErr {
-				assert.NotNil(t, err)
+			diag := comm.Handle()
+			if tt.expectedDiagnostic != nil {
+				assert.Equal(t, tt.expectedDiagnostic.Level, diag.Level)
+				assert.Equal(t, tt.expectedDiagnostic.Audience, diag.Audience)
 			} else {
-				assert.Nil(t, err)
+				assert.Nil(t, diag)
 			}
 
 			assert.Equal(t, tt.expectedFinalExecutionState, cm.GetExecutionState())

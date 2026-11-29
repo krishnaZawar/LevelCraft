@@ -2,12 +2,15 @@ package eventhandler
 
 import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 )
+
+const eventHandler_moveEventHandler = "MoveEventHandler"
 
 // handles the move event and updates the game state accordingly
 // This is handled by the Transform Component as that is responsible for the object positioning
@@ -22,25 +25,46 @@ func NewMoveEventHandler(gsm *gamestatemanager.GameStateManager) *MoveEventHandl
 }
 
 // Handles the MoveEvent and Updates the transform component for that object
-func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *models.EventResponse {
+func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Diagnostic {
 	moveEvt, ok := evt.(*event.MoveEvent)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgExpectedEventTypeNotFound, base.NewErrEventTypeMismatch(base.Event_MoveEvent, evt.GetEventName()))
+		err := base.NewErrEventTypeMismatch(base.Event_MoveEvent, evt.GetEventName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgExpectedEventTypeNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_moveEventHandler)
 	}
 
 	obj, ok := meh.gsm.GetGameobject(moveEvt.GameobjectID)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgGameobjectNotFound, base.NewErrGameobjectNotFound(moveEvt.GameobjectID))
+		err := base.NewErrGameobjectNotFound(moveEvt.GameobjectID)
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgGameobjectNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(moveEvt.GameobjectID).AtSource(eventHandler_moveEventHandler)
 	}
 
 	comp, ok := obj.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentNotFound(compbase.ComponentName_Transform, moveEvt.GameobjectID))
+		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, moveEvt.GameobjectID)
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_User).WithError(err).
+			ForGameobject(moveEvt.GameobjectID).ForComponent(compbase.ComponentName_Transform).
+			AtSource(eventHandler_moveEventHandler)
 	}
 
 	transformComp, ok := comp.(*component.Transform)
 	if !ok {
-		return event.NewEmittableResponse(false, base.MsgComponentNotFound, base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName()))
+		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
+		return diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			base.MsgComponentNotFound,
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(moveEvt.GameobjectID).ForComponent(compbase.ComponentName_Transform).
+			AtSource(eventHandler_moveEventHandler)
 	}
 
 	x, y := transformComp.GetPosition()
@@ -50,7 +74,7 @@ func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *models.EventR
 
 	transformComp.UpdatePosition(newX, newY)
 
-	return event.NewEmittableResponse(true, "object position updated successfully", nil)
+	return nil
 }
 
 var _ models.EventHandler = &MoveEventHandler{}
