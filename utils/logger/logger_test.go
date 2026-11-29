@@ -31,7 +31,7 @@ func Test_Debug(t *testing.T) {
 	service := "test-srv"
 	message := "debug log"
 
-	ls := newWithOutput(service, &buf)
+	ls := NewWithOutput(service, &buf)
 
 	ls.Debug().Msg(message)
 
@@ -49,7 +49,7 @@ func Test_Info(t *testing.T) {
 	service := "test-srv"
 	message := "info log"
 
-	ls := newWithOutput(service, &buf)
+	ls := NewWithOutput(service, &buf)
 
 	ls.Info().Msg(message)
 
@@ -67,7 +67,7 @@ func Test_Warn(t *testing.T) {
 	service := "test-srv"
 	message := "warn log"
 
-	ls := newWithOutput(service, &buf)
+	ls := NewWithOutput(service, &buf)
 
 	ls.Warn().Msg(message)
 
@@ -85,7 +85,7 @@ func Test_Error(t *testing.T) {
 	service := "test-srv"
 	message := "error log"
 
-	ls := newWithOutput(service, &buf)
+	ls := NewWithOutput(service, &buf)
 
 	ls.Error().Msg(message)
 
@@ -104,7 +104,7 @@ func Test_ErrorWith(t *testing.T) {
 	message := "error log"
 	expectedErr := errors.New("error")
 
-	ls := newWithOutput(service, &buf)
+	ls := NewWithOutput(service, &buf)
 
 	ls.ErrorWith(expectedErr).Msg(message)
 
