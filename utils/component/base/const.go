@@ -8,7 +8,8 @@ const (
 	ComponentName_InputMovement = "InputMovement"
 	ComponentName_ObjectFollow  = "ObjectFollow"
 
-	ComponentName_Collider = "Collider"
+	ComponentName_Collider           = "Collider"
+	ComponentName_OnCollisionDestroy = "OnCollisionDestroy"
 )
 
 // Indicates the bounds of color value ranges

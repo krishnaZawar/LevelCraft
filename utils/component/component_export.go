@@ -17,6 +17,7 @@ var (
 		base.ComponentName_InputMovement,
 		base.ComponentName_Collider,
 		base.ComponentName_ObjectFollow,
+		base.ComponentName_OnCollisionDestroy,
 	}
 )
 
@@ -52,3 +53,5 @@ type Collider = collision.Collider
 func NewCollider(immovable bool) *Collider {
 	return collision.NewCollider(immovable)
 }
+
+type OnCollisionDestroy = collision.OnCollisionDestroy
