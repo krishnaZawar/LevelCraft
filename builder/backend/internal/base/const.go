@@ -12,8 +12,9 @@ const (
 
 // Event names
 const (
-	Event_MoveEvent             = "MoveEvent"
-	Event_CollisionOccuredEvent = "CollisionOccuredEvent"
+	Event_MoveEvent              = "MoveEvent"
+	Event_CollisionOccuredEvent  = "CollisionOccuredEvent"
+	Event_DestroyGameobjectEvent = "DestroyGameobjectEvent"
 )
 
 const (

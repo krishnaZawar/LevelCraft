@@ -25,11 +25,11 @@ func NewMoveEventHandler(gsm *gamestatemanager.GameStateManager) *MoveEventHandl
 }
 
 // Handles the MoveEvent and Updates the transform component for that object
-func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Diagnostic {
+func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) ([]models.Event, *diagnostic.Diagnostic) {
 	moveEvt, ok := evt.(*event.MoveEvent)
 	if !ok {
 		err := base.NewErrEventTypeMismatch(base.Event_MoveEvent, evt.GetEventName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgExpectedEventTypeNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_moveEventHandler)
@@ -38,7 +38,7 @@ func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Di
 	obj, ok := meh.gsm.GetGameobject(moveEvt.GameobjectID)
 	if !ok {
 		err := base.NewErrGameobjectNotFound(moveEvt.GameobjectID)
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgGameobjectNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -48,7 +48,7 @@ func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Di
 	comp, ok := obj.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
 		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, moveEvt.GameobjectID)
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_User).WithError(err).
@@ -59,7 +59,7 @@ func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Di
 	transformComp, ok := comp.(*component.Transform)
 	if !ok {
 		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -74,7 +74,7 @@ func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Di
 
 	transformComp.UpdatePosition(newX, newY)
 
-	return nil
+	return []models.Event{}, nil
 }
 
 var _ models.EventHandler = &MoveEventHandler{}

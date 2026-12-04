@@ -12,10 +12,10 @@ import (
 )
 
 type MockEventHandler struct {
-	mockHandle func(models.Event, float64) *diagnostic.Diagnostic
+	mockHandle func(models.Event, float64) ([]models.Event, *diagnostic.Diagnostic)
 }
 
-func (meh *MockEventHandler) Handle(evt models.Event, dt float64) *diagnostic.Diagnostic {
+func (meh *MockEventHandler) Handle(evt models.Event, dt float64) ([]models.Event, *diagnostic.Diagnostic) {
 	return meh.mockHandle(evt, dt)
 }
 
@@ -24,7 +24,7 @@ func Test_registerHandlers(t *testing.T) {
 	evtManager := NewEventManager()
 	registerHandlers(evtManager, gsm)
 
-	assert.Equal(t, 1, evtManager.Size())
+	assert.Equal(t, 3, evtManager.Size())
 
 	tests := []struct {
 		name             string
@@ -36,6 +36,20 @@ func Test_registerHandlers(t *testing.T) {
 			eventName: base.Event_MoveEvent,
 			expectedHandlers: []models.EventHandler{
 				eventhandler.NewMoveEventHandler(gsm),
+			},
+		},
+		{
+			name:      "CollisionOccuredEvent Handlers",
+			eventName: base.Event_CollisionOccuredEvent,
+			expectedHandlers: []models.EventHandler{
+				eventhandler.NewOnCollisionDestroyHandler(gsm),
+			},
+		},
+		{
+			name:      "DestroyGameobjectEvent Handlers",
+			eventName: base.Event_DestroyGameobjectEvent,
+			expectedHandlers: []models.EventHandler{
+				eventhandler.NewDestroyGameobjectEventHandler(gsm),
 			},
 		},
 	}
@@ -56,8 +70,8 @@ func Test_EventManager(t *testing.T) {
 
 	name := "temp"
 	handler := &MockEventHandler{
-		mockHandle: func(e models.Event, dt float64) *diagnostic.Diagnostic {
-			return &diagnostic.Diagnostic{
+		mockHandle: func(e models.Event, dt float64) ([]models.Event, *diagnostic.Diagnostic) {
+			return []models.Event{}, &diagnostic.Diagnostic{
 				Level:   diagnostic.Level_Info,
 				Message: "dummy resp",
 			}

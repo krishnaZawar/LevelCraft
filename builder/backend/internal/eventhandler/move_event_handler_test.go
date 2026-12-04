@@ -7,6 +7,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
@@ -56,8 +57,9 @@ func Test_MoveEventHandler(t *testing.T) {
 			},
 		}
 
-		diag := handler.Handle(evt, 1)
+		evts, diag := handler.Handle(evt, 1)
 
+		assert.Nil(t, evts)
 		assert.Equal(t, diagnostic.Level_Error, diag.Level)
 		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
 		assert.Equal(t, base.MsgExpectedEventTypeNotFound, diag.Message)
@@ -76,8 +78,9 @@ func Test_MoveEventHandler(t *testing.T) {
 			MoveY:        dispY,
 		}
 
-		diag := handler.Handle(evt, dt)
+		evts, diag := handler.Handle(evt, dt)
 
+		assert.Nil(t, evts)
 		assert.Equal(t, diagnostic.Level_Error, diag.Level)
 		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
 		assert.Equal(t, base.MsgGameobjectNotFound, diag.Message)
@@ -101,8 +104,9 @@ func Test_MoveEventHandler(t *testing.T) {
 			MoveY:        dispY,
 		}
 
-		diag := handler.Handle(evt, dt)
+		evts, diag := handler.Handle(evt, dt)
 
+		assert.Nil(t, evts)
 		assert.Equal(t, diagnostic.Level_Error, diag.Level)
 		assert.Equal(t, diagnostic.Audience_User, diag.Audience)
 		assert.Equal(t, base.MsgComponentNotFound, diag.Message)
@@ -130,7 +134,8 @@ func Test_MoveEventHandler(t *testing.T) {
 			MoveY:        dispY,
 		}
 
-		diag := handler.Handle(evt, dt)
+		evts, diag := handler.Handle(evt, dt)
+		assert.Equal(t, []models.Event{}, evts)
 		assert.Nil(t, diag)
 
 		comp, found := obj.GetComponent(compbase.ComponentName_Transform)

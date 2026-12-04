@@ -141,11 +141,11 @@ func (cs *CollisionSystem) DetectCollision(obj1, obj2 *gameobject.Gameobject) (b
 }
 
 // Handle the CollisionOccuredEvent and resolves the collision between them
-func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagnostic {
+func (cs *CollisionSystem) Handle(evt models.Event, _ float64) ([]models.Event, *diagnostic.Diagnostic) {
 	collidedEvt, ok := evt.(*event.CollisionOccuredEvent)
 	if !ok {
 		err := base.NewErrEventTypeMismatch(base.Event_CollisionOccuredEvent, evt.GetEventName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgExpectedEventTypeNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_CollisionHandler)
@@ -155,7 +155,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	primary, ok := cs.gsm.GetGameobject(collidedEvt.Obj1_ID)
 	if !ok {
 		err := base.NewErrGameobjectNotFound(collidedEvt.Obj1_ID)
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgGameobjectNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -164,7 +164,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	secondary, ok := cs.gsm.GetGameobject(collidedEvt.Obj2_ID)
 	if !ok {
 		err := base.NewErrGameobjectNotFound(collidedEvt.Obj2_ID)
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgGameobjectNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -175,7 +175,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	comp, ok := primary.GetComponent(compbase.ComponentName_Collider)
 	if !ok {
 		err := base.NewErrComponentNotFound(compbase.ComponentName_Collider, primary.GetID())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -185,7 +185,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	primary_colliderComp, ok := comp.(*component.Collider)
 	if !ok {
 		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Collider, comp.GetComponentName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -195,7 +195,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	comp, ok = primary.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
 		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, primary.GetID())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -205,7 +205,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	primary_transformComp, ok := comp.(*component.Transform)
 	if !ok {
 		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -216,7 +216,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	comp, ok = secondary.GetComponent(compbase.ComponentName_Collider)
 	if !ok {
 		err := base.NewErrComponentNotFound(compbase.ComponentName_Collider, secondary.GetID())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -226,7 +226,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	secondary_colliderComp, ok := comp.(*component.Collider)
 	if !ok {
 		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Collider, comp.GetComponentName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -236,7 +236,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	comp, ok = secondary.GetComponent(compbase.ComponentName_Transform)
 	if !ok {
 		err := base.NewErrComponentNotFound(compbase.ComponentName_Transform, secondary.GetID())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -246,7 +246,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	secondary_transformComp, ok := comp.(*component.Transform)
 	if !ok {
 		err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_Transform, comp.GetComponentName())
-		return diagnostic.NewDiagnostic(
+		return nil, diagnostic.NewDiagnostic(
 			diagnostic.Level_Error,
 			base.MsgComponentNotFound,
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
@@ -259,7 +259,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	secondary_movable := !secondary_colliderComp.IsImmovable()
 
 	if !primary_movable && !secondary_movable {
-		return nil
+		return []models.Event{}, nil
 	}
 
 	// calculate collision
@@ -269,7 +269,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 	yResolution := min(overlap.Top, overlap.Bottom)
 
 	if xResolution <= 0 || yResolution <= 0 {
-		return nil
+		return []models.Event{}, nil
 	}
 
 	// resolve collision
@@ -308,7 +308,7 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) *diagnostic.Diagn
 		secondary_transformComp.UpdatePosition(xSecondary-dx, ySecondary-dy)
 	}
 
-	return nil
+	return []models.Event{}, nil
 }
 
 var _ models.EventHandler = &CollisionSystem{}
