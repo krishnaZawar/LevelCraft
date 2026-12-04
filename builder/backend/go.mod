@@ -5,7 +5,7 @@ go 1.26.1
 require (
 	github.com/gofiber/contrib/websocket v1.3.4
 	github.com/gofiber/fiber/v2 v2.52.14
-	github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261129062552-b8d5cf4c0975
+	github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261204134815-18fa3639d541
 	github.com/stretchr/testify v1.11.1
 )
 

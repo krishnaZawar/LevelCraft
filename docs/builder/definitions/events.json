@@ -28,5 +28,16 @@
         "consumerComponents": [
             "Transform  ->  for the resolution of the collision" 
         ]
+    },
+    {
+        "name" : "DestroyGameobjectEvent",
+        "description": "informs the game to delete a gameobject from the scene",
+        "contextPassed": {
+            "objID": "<id of gameobject to be deleted>"
+        },
+        "producerComponents": [
+            "OnCollisionDestroy"
+        ],
+        "consumerComponents": []
     }
 ]

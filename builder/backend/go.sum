@@ -22,6 +22,8 @@ github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261120043126-ae1c7c5193c5 h1:9
 github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261120043126-ae1c7c5193c5/go.mod h1:ncRmSuQuVOE8HqFrbK1rfE5HVIF6nF9UsNSuEWIW90Q=
 github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261129062552-b8d5cf4c0975 h1:hJuldgkY3qTQ/oNaDWyWNdVlKse0QV/yx99zCRqkDfE=
 github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261129062552-b8d5cf4c0975/go.mod h1:ncRmSuQuVOE8HqFrbK1rfE5HVIF6nF9UsNSuEWIW90Q=
+github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261204134815-18fa3639d541 h1:I3suo7leMDGNunRDRP48FzP8FPVUR6W5+umX4+1TjOo=
+github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261204134815-18fa3639d541/go.mod h1:ncRmSuQuVOE8HqFrbK1rfE5HVIF6nF9UsNSuEWIW90Q=
 github.com/krishnaZawar/distributed-logger/logger-sdk v0.0.0-20260604170103-09a3e7e26c78 h1:MpHw5In37Of0BWnmjc4xRA893jvjQLyfDNKLuz3U6GM=
 github.com/krishnaZawar/distributed-logger/logger-sdk v0.0.0-20260604170103-09a3e7e26c78/go.mod h1:R9osdqblFGTEX3TqYuI4dBHszV9l+co9KYvAF27xF4U=
 github.com/mattn/go-colorable v0.1.13 h1:fFA4WZxdEF4tXPZVKMLwD8oUnCTTo08duU7wxecdEvA=

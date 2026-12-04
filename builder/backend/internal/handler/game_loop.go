@@ -90,8 +90,8 @@ func GameLoop() {
 								ls.Handle(diag)
 								continue
 							}
-							for _, event := range events {
-								evtQueue.Ingest(event)
+							for _, evt := range events {
+								evtQueue.Ingest(evt)
 							}
 						}
 					}
@@ -128,7 +128,7 @@ func GameLoop() {
 			}
 
 			// process the simulation events
-			eventsProcessed = processEvents(evtQueue, evtManager, eventsProcessed, dt) //nolint:staticcheck
+			eventsProcessed = processEvents(evtQueue, evtManager, eventsProcessed, dt)
 
 			// detect collisions
 			gameobjects = gamestateManager.ListGameobjects()
@@ -146,10 +146,10 @@ func GameLoop() {
 							Obj1_ID: gameobjects[innerIdx].GetID(),
 							Obj2_ID: gameobjects[outerIdx].GetID(),
 						})
-						// evtQueue.Ingest(&event.CollisionOccuredEvent{
-						// 	Obj1_ID: gameobjects[innerIdx].GetID(),
-						// 	Obj2_ID: gameobjects[outerIdx].GetID(),
-						// })
+						evtQueue.Ingest(&event.CollisionOccuredEvent{
+							Obj1_ID: gameobjects[innerIdx].GetID(),
+							Obj2_ID: gameobjects[outerIdx].GetID(),
+						})
 					}
 				}
 			}
@@ -160,11 +160,15 @@ func GameLoop() {
 				if err != nil {
 					continue
 				}
-				diag := collisionSystem.Handle(event, dt)
+				evts, diag := collisionSystem.Handle(event, dt)
 				ls.Handle(diag)
+				for _, evt := range evts {
+					evtQueue.Ingest(evt)
+				}
 			}
 
 			// process pending events
+			_ = processEvents(evtQueue, evtManager, eventsProcessed, dt)
 		}
 
 		resp := models.EventResponse{
@@ -203,8 +207,14 @@ func processEvents(
 			continue
 		}
 		for _, handler := range handlers {
-			diag := handler.Handle(event, dt)
-			ls.Handle(diag)
+			events, diag := handler.Handle(event, dt)
+			if diag != nil {
+				ls.Handle(diag)
+				continue
+			}
+			for _, evt := range events {
+				evtQueue.Ingest(evt)
+			}
 		}
 		eventsProcessed++
 	}

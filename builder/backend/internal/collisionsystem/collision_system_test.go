@@ -6,6 +6,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/event"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
@@ -254,8 +255,9 @@ func Test_CollisionResolution(t *testing.T) {
 		}
 
 		collisionSystem := NewCollisionSystem(gsm)
-		diag := collisionSystem.Handle(testEvt, test_dt)
+		evts, diag := collisionSystem.Handle(testEvt, test_dt)
 
+		assert.Nil(t, evts)
 		assert.Equal(t, diagnostic.Level_Error, diag.Level)
 		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
 		assert.Equal(t, eventHandler_CollisionHandler, diag.Source)
@@ -287,6 +289,7 @@ func Test_CollisionResolution(t *testing.T) {
 			expectedPrimaryTransform   *component.Transform
 			expectedSecondaryTransform *component.Transform
 
+			expectedEvts       []models.Event
 			expectedDiagnostic *diagnostic.Diagnostic
 		}{
 
@@ -298,6 +301,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(300, 300, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -308,6 +312,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -318,6 +323,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(95, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(195, 180, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -328,6 +334,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(195, 180, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(95, 100, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -338,6 +345,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 15, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 115, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -348,6 +356,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 205, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 105, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -358,6 +367,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(90, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(190, 180, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -368,6 +378,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(200, 180, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -378,6 +389,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(100, 10, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 110, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -388,6 +400,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(true),
 				expectedPrimaryTransform:   component.NewTransform(100, 210, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 110, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -398,6 +411,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(200, 180, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -408,6 +422,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(190, 180, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(90, 100, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -418,6 +433,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 20, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 120, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -428,6 +444,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 200, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(150, 100, 100, 100),
+				expectedEvts:               []models.Event{},
 				expectedDiagnostic:         nil,
 			},
 			{
@@ -438,6 +455,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
+				expectedEvts:               nil,
 				expectedDiagnostic: &diagnostic.Diagnostic{
 					Level:    diagnostic.Level_Error,
 					Audience: diagnostic.Audience_Developer,
@@ -452,6 +470,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          nil,
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
+				expectedEvts:               nil,
 				expectedDiagnostic: &diagnostic.Diagnostic{
 					Level:    diagnostic.Level_Error,
 					Audience: diagnostic.Audience_Developer,
@@ -466,6 +485,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   nil,
 				expectedSecondaryTransform: component.NewTransform(100, 100, 100, 100),
+				expectedEvts:               nil,
 				expectedDiagnostic: &diagnostic.Diagnostic{
 					Level:    diagnostic.Level_Error,
 					Audience: diagnostic.Audience_Developer,
@@ -480,6 +500,7 @@ func Test_CollisionResolution(t *testing.T) {
 				secondaryCollider:          component.NewCollider(false),
 				expectedPrimaryTransform:   component.NewTransform(100, 100, 100, 100),
 				expectedSecondaryTransform: nil,
+				expectedEvts:               nil,
 				expectedDiagnostic: &diagnostic.Diagnostic{
 					Level:    diagnostic.Level_Error,
 					Audience: diagnostic.Audience_Developer,
@@ -509,7 +530,7 @@ func Test_CollisionResolution(t *testing.T) {
 					Obj2_ID: secondaryObjID,
 				}
 
-				diag := collisionSystem.Handle(collisionEvt, test_dt)
+				evts, diag := collisionSystem.Handle(collisionEvt, test_dt)
 				if tt.expectedDiagnostic != nil {
 					assert.Equal(t, tt.expectedDiagnostic.Level, diag.Level)
 					assert.Equal(t, tt.expectedDiagnostic.Audience, diag.Audience)
@@ -517,6 +538,7 @@ func Test_CollisionResolution(t *testing.T) {
 				} else {
 					assert.Nil(t, diag)
 				}
+				assert.Equal(t, tt.expectedEvts, evts)
 
 				assert.Equal(t, tt.expectedPrimaryTransform, tt.initialPrimaryTransform)
 				assert.Equal(t, tt.expectedSecondaryTransform, tt.initialSecondaryTransform)
@@ -541,8 +563,9 @@ func Test_CollisionResolution(t *testing.T) {
 			Obj2_ID: secondaryObjID,
 		}
 
-		diag := collisionSystem.Handle(collisionEvt, test_dt)
+		evts, diag := collisionSystem.Handle(collisionEvt, test_dt)
 
+		assert.Nil(t, evts)
 		assert.Equal(t, diagnostic.Level_Error, diag.Level)
 		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
 		assert.Equal(t, eventHandler_CollisionHandler, diag.Source)
@@ -565,8 +588,9 @@ func Test_CollisionResolution(t *testing.T) {
 			Obj2_ID: secondaryObjID,
 		}
 
-		diag := collisionSystem.Handle(collisionEvt, test_dt)
+		evts, diag := collisionSystem.Handle(collisionEvt, test_dt)
 
+		assert.Nil(t, evts)
 		assert.Equal(t, diagnostic.Level_Error, diag.Level)
 		assert.Equal(t, diagnostic.Audience_Developer, diag.Audience)
 		assert.Equal(t, eventHandler_CollisionHandler, diag.Source)
