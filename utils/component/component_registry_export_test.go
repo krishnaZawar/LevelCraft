@@ -16,7 +16,7 @@ func Test_NewComponentRegistry(t *testing.T) {
 	mapping := &input.InputMapping{}
 	compRegistry := NewComponentRegistry(mapping)
 
-	assert.Equal(t, 5, compRegistry.Size())
+	assert.Equal(t, 6, compRegistry.Size())
 
 	var expected models.Component
 	var factory models.ComponentFactory
@@ -47,6 +47,12 @@ func Test_NewComponentRegistry(t *testing.T) {
 	factory, ok = compRegistry.GetComponent(base.ComponentName_Collider)
 	comp = factory()
 	expected = collision.NewBaseCollider()
+	assert.Equal(t, true, ok)
+	assert.Equal(t, expected, comp)
+
+	factory, ok = compRegistry.GetComponent(base.ComponentName_OnCollisionDestroy)
+	comp = factory()
+	expected = collision.NewBaseOnCollisionDestroy()
 	assert.Equal(t, true, ok)
 	assert.Equal(t, expected, comp)
 }

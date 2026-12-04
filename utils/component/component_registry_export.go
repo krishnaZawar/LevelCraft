@@ -29,6 +29,9 @@ func NewComponentRegistry(inputMapping *input.InputMapping) *models.ComponentReg
 	compRegistry.Register(base.ComponentName_Collider, func() models.Component {
 		return collision.NewBaseCollider()
 	})
+	compRegistry.Register(base.ComponentName_OnCollisionDestroy, func() models.Component {
+		return collision.NewBaseOnCollisionDestroy()
+	})
 
 	return compRegistry
 }

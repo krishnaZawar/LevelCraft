@@ -48,6 +48,10 @@ func Test_GetComponentName(t *testing.T) {
 			comp:         movement.NewBaseObjectFollow(),
 			expectedName: base.ComponentName_ObjectFollow,
 		},
+		{
+			comp:         collision.NewBaseOnCollisionDestroy(),
+			expectedName: base.ComponentName_OnCollisionDestroy,
+		},
 	}
 
 	for _, tt := range tests {
@@ -57,7 +61,7 @@ func Test_GetComponentName(t *testing.T) {
 }
 
 func Test_ComponentList(t *testing.T) {
-	listLen := 5
+	listLen := 6
 	assert.Equal(t, listLen, len(ComponentList))
 
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_InputMovement))
@@ -65,4 +69,5 @@ func Test_ComponentList(t *testing.T) {
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_Color))
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_Collider))
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_ObjectFollow))
+	assert.Equal(t, true, contains(ComponentList, base.ComponentName_OnCollisionDestroy))
 }
