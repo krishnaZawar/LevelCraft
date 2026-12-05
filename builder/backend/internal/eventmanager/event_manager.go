@@ -27,7 +27,12 @@ func registerHandlers(
 	gsm *gamestatemanager.GameStateManager,
 ) {
 	evtManager.Register(base.Event_MoveEvent, eventhandler.NewMoveEventHandler(gsm))
+
 	evtManager.Register(base.Event_CollisionOccuredEvent, eventhandler.NewOnCollisionDestroyHandler(gsm))
+	evtManager.Register(base.Event_CollisionOccuredEvent, eventhandler.NewOnCollisionDamageHandler(gsm))
+
+	evtManager.Register(base.Event_DamageEvent, eventhandler.NewDamageEventHandler(gsm))
+
 	evtManager.Register(base.Event_DestroyGameobjectEvent, eventhandler.NewDestroyGameobjectEventHandler(gsm))
 }
 

@@ -26,7 +26,9 @@
             "Collider"
         ],
         "consumerComponents": [
-            "Transform  ->  for the resolution of the collision" 
+            "Transform  ->  for the resolution of the collision" ,
+            "OnCollisionDestroy",
+            "OnCollisionDamage"
         ]
     },
     {
@@ -36,8 +38,23 @@
             "objID": "<id of gameobject to be deleted>"
         },
         "producerComponents": [
-            "OnCollisionDestroy"
+            "OnCollisionDestroy",
+            "Health"
         ],
         "consumerComponents": []
+    },
+    {
+        "name": "DamageEvent",
+        "description": "informs the game to reduce the health of a gameobject",
+        "contextPassed": {
+            "objectID": "<id of the gameobject whose health is to be reduced>",
+            "damage": "<damage to be given to the gameobject>"
+        },
+        "producerComponents": [
+            "OnCollisionDamage"
+        ],
+        "consumerComponents": [
+            "Health"
+        ]
     }
 ]

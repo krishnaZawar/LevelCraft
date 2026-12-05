@@ -24,7 +24,7 @@ func Test_registerHandlers(t *testing.T) {
 	evtManager := NewEventManager()
 	registerHandlers(evtManager, gsm)
 
-	assert.Equal(t, 3, evtManager.Size())
+	assert.Equal(t, 4, evtManager.Size())
 
 	tests := []struct {
 		name             string
@@ -43,6 +43,7 @@ func Test_registerHandlers(t *testing.T) {
 			eventName: base.Event_CollisionOccuredEvent,
 			expectedHandlers: []models.EventHandler{
 				eventhandler.NewOnCollisionDestroyHandler(gsm),
+				eventhandler.NewOnCollisionDamageHandler(gsm),
 			},
 		},
 		{
@@ -50,6 +51,13 @@ func Test_registerHandlers(t *testing.T) {
 			eventName: base.Event_DestroyGameobjectEvent,
 			expectedHandlers: []models.EventHandler{
 				eventhandler.NewDestroyGameobjectEventHandler(gsm),
+			},
+		},
+		{
+			name:      "DamageEvent Handlers",
+			eventName: base.Event_DamageEvent,
+			expectedHandlers: []models.EventHandler{
+				eventhandler.NewDamageEventHandler(gsm),
 			},
 		},
 	}

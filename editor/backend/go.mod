@@ -4,7 +4,7 @@ go 1.26.1
 
 require (
 	github.com/gofiber/fiber/v2 v2.52.14
-	github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261204134815-18fa3639d541
+	github.com/krishnaZawar/LevelCraft/utils v0.0.0-20261205171145-566c8b622dd0
 	github.com/stretchr/testify v1.11.1
 )
 
