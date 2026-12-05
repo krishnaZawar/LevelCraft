@@ -15,6 +15,7 @@ const (
 	Event_MoveEvent              = "MoveEvent"
 	Event_CollisionOccuredEvent  = "CollisionOccuredEvent"
 	Event_DestroyGameobjectEvent = "DestroyGameobjectEvent"
+	Event_DamageEvent            = "DamageEvent"
 )
 
 const (
