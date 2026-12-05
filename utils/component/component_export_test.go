@@ -52,6 +52,14 @@ func Test_GetComponentName(t *testing.T) {
 			comp:         collision.NewBaseOnCollisionDestroy(),
 			expectedName: base.ComponentName_OnCollisionDestroy,
 		},
+		{
+			comp:         collision.NewBaseOnCollisionDamage(),
+			expectedName: base.ComponentName_OnCollisionDamage,
+		},
+		{
+			comp:         basecomp.NewBaseHealth(),
+			expectedName: base.ComponentName_Health,
+		},
 	}
 
 	for _, tt := range tests {
@@ -61,7 +69,7 @@ func Test_GetComponentName(t *testing.T) {
 }
 
 func Test_ComponentList(t *testing.T) {
-	listLen := 6
+	listLen := 8
 	assert.Equal(t, listLen, len(ComponentList))
 
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_InputMovement))
@@ -70,4 +78,6 @@ func Test_ComponentList(t *testing.T) {
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_Collider))
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_ObjectFollow))
 	assert.Equal(t, true, contains(ComponentList, base.ComponentName_OnCollisionDestroy))
+	assert.Equal(t, true, contains(ComponentList, base.ComponentName_OnCollisionDamage))
+	assert.Equal(t, true, contains(ComponentList, base.ComponentName_Health))
 }

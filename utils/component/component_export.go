@@ -18,6 +18,8 @@ var (
 		base.ComponentName_Collider,
 		base.ComponentName_ObjectFollow,
 		base.ComponentName_OnCollisionDestroy,
+		base.ComponentName_Health,
+		base.ComponentName_OnCollisionDamage,
 	}
 )
 
@@ -55,3 +57,10 @@ func NewCollider(immovable bool) *Collider {
 }
 
 type OnCollisionDestroy = collision.OnCollisionDestroy
+type OnCollisionDamage = collision.OnCollisionDamage
+
+type Health = basecomp.Health
+
+func NewHealth(health int) *basecomp.Health {
+	return basecomp.NewHealth(health)
+}

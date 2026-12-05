@@ -32,6 +32,12 @@ func NewComponentRegistry(inputMapping *input.InputMapping) *models.ComponentReg
 	compRegistry.Register(base.ComponentName_OnCollisionDestroy, func() models.Component {
 		return collision.NewBaseOnCollisionDestroy()
 	})
+	compRegistry.Register(base.ComponentName_OnCollisionDamage, func() models.Component {
+		return collision.NewBaseOnCollisionDamage()
+	})
+	compRegistry.Register(base.ComponentName_Health, func() models.Component {
+		return basecomp.NewBaseHealth()
+	})
 
 	return compRegistry
 }
