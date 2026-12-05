@@ -74,7 +74,7 @@ func (ocdh *OnCollisionDestroyHandler) Handle(evt models.Event, dt float64) ([]m
 		}
 		if slices.Contains(obj1_onCollisionDestroyComp.GetGroups(), obj2.GetGroup()) {
 			evts = append(evts, &event.DestroyGameobjectEvent{
-				ObjID: obj1.GetID(),
+				ObjID: obj2.GetID(),
 			})
 		}
 	}
@@ -93,7 +93,7 @@ func (ocdh *OnCollisionDestroyHandler) Handle(evt models.Event, dt float64) ([]m
 		}
 		if slices.Contains(obj2_onCollisionDestroyComp.GetGroups(), obj1.GetGroup()) {
 			evts = append(evts, &event.DestroyGameobjectEvent{
-				ObjID: obj2.GetID(),
+				ObjID: obj1.GetID(),
 			})
 		}
 	}

@@ -144,7 +144,7 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 			},
 			expectedEvts: []models.Event{
 				&event.DestroyGameobjectEvent{
-					ObjID: "obj1",
+					ObjID: "obj2",
 				},
 			},
 			expectedDiag: nil,
@@ -199,7 +199,7 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 			},
 			expectedEvts: []models.Event{
 				&event.DestroyGameobjectEvent{
-					ObjID: "obj2",
+					ObjID: "obj1",
 				},
 			},
 			expectedDiag: nil,
@@ -261,7 +261,7 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 			},
 			expectedEvts: []models.Event{
 				&event.DestroyGameobjectEvent{
-					ObjID: "obj2",
+					ObjID: "obj1",
 				},
 			},
 			expectedDiag: nil,
@@ -294,7 +294,7 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 			},
 			expectedEvts: []models.Event{
 				&event.DestroyGameobjectEvent{
-					ObjID: "obj1",
+					ObjID: "obj2",
 				},
 			},
 			expectedDiag: nil,
@@ -327,10 +327,10 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 			},
 			expectedEvts: []models.Event{
 				&event.DestroyGameobjectEvent{
-					ObjID: "obj1",
+					ObjID: "obj2",
 				},
 				&event.DestroyGameobjectEvent{
-					ObjID: "obj2",
+					ObjID: "obj1",
 				},
 			},
 			expectedDiag: nil,
