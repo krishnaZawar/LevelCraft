@@ -10,9 +10,9 @@ import (
 
 var ErrGroupsListNotFound = fmt.Errorf("ComponentError: groups list not found")
 
-// Destroys the gameobject if it collides with any of the group present in the "groups" attribute
+// Destroys the gameobject it collides with if their group is configured in the "groups" attribute
 type OnCollisionDestroy struct {
-	groups []string // list of groups that can destroy the gameobject on collision
+	groups []string // list of groups whose objects the gameobject can destroy
 }
 
 // intermediary structure of OnCollisionDestroy used for marshalling and unmarshalling component details

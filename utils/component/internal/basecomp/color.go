@@ -8,15 +8,19 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/component/internal/models"
 )
 
-var ErrColorValueRangeOutOfBounds = fmt.Errorf("ComponentError: Color values should be in the range of %d to %d", base.ColorValueRangeMin, base.ColorValueRangeMax)
-
+// Indicates the bounds of color value ranges
 const (
+	ColorValueRangeMin = 0
+	ColorValueRangeMax = 255
+
 	// default value of each shade for the base color object
 	defaultShadeValue = 0
 
 	// default value of the alpha attribute
 	defaultAlphaValue = 255
 )
+
+var ErrColorValueRangeOutOfBounds = fmt.Errorf("ComponentError: Color values should be in the range of %d to %d", ColorValueRangeMin, ColorValueRangeMax)
 
 // Color is used to define the color of the component.
 // It is based off the RGBA attributes
@@ -61,10 +65,10 @@ func (c *Color) Get() (int, int, int, int) {
 
 // set the shade and transparency
 func (c *Color) Set(r int, g int, b int, a int) {
-	c.r = min(base.ColorValueRangeMax, max(r, base.ColorValueRangeMin))
-	c.g = min(base.ColorValueRangeMax, max(g, base.ColorValueRangeMin))
-	c.b = min(base.ColorValueRangeMax, max(b, base.ColorValueRangeMin))
-	c.a = min(base.ColorValueRangeMax, max(a, base.ColorValueRangeMin))
+	c.r = min(ColorValueRangeMax, max(r, ColorValueRangeMin))
+	c.g = min(ColorValueRangeMax, max(g, ColorValueRangeMin))
+	c.b = min(ColorValueRangeMax, max(b, ColorValueRangeMin))
+	c.a = min(ColorValueRangeMax, max(a, ColorValueRangeMin))
 }
 
 // Returns the name of the component
@@ -88,7 +92,7 @@ func (c *Color) GetComponentDetails() models.ComponentDetails {
 }
 
 func validateRange(val int) error {
-	if val > base.ColorValueRangeMax || val < base.ColorValueRangeMin {
+	if val > ColorValueRangeMax || val < ColorValueRangeMin {
 		return ErrColorValueRangeOutOfBounds
 	}
 	return nil

@@ -10,10 +10,7 @@ const (
 
 	ComponentName_Collider           = "Collider"
 	ComponentName_OnCollisionDestroy = "OnCollisionDestroy"
-)
+	ComponentName_OnCollisionDamage  = "OnCollisionDamage"
 
-// Indicates the bounds of color value ranges
-const (
-	ColorValueRangeMin = 0
-	ColorValueRangeMax = 255
+	ComponentName_Health = "Health"
 )
