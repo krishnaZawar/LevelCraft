@@ -11,6 +11,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
+	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 )
 
 const (
@@ -64,42 +65,43 @@ func (ocdh *OnCollisionDestroyHandler) Handle(evt models.Event, dt float64) ([]m
 
 		The handler should only stop processing if both the objects do not have the component
 	*/
-	comp, found := obj1.GetComponent(compbase.ComponentName_OnCollisionDestroy)
-	if found {
-		obj1_onCollisionDestroyComp, ok := comp.(*component.OnCollisionDestroy)
-		if !ok {
-			err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_OnCollisionDestroy, comp.GetComponentName())
-			return nil, diagnostic.NewDiagnostic(
-				diagnostic.Level_Error,
-				base.MsgComponentNotFound,
-			).ForAudience(diagnostic.Audience_Developer).WithError(err).
-				ForGameobject(obj1.GetID()).ForComponent(compbase.ComponentName_OnCollisionDestroy).
-				AtSource(eventHandler_OnCollisionDestroyHandler)
+
+	handleDestroy := func(attacker, target *gameobject.Gameobject) (models.Event, *diagnostic.Diagnostic) {
+		comp, found := attacker.GetComponent(compbase.ComponentName_OnCollisionDestroy)
+		if found {
+			onCollisionDestroyComp, ok := comp.(*component.OnCollisionDestroy)
+			if !ok {
+				err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_OnCollisionDestroy, comp.GetComponentName())
+				return nil, diagnostic.NewDiagnostic(
+					diagnostic.Level_Error,
+					base.MsgComponentNotFound,
+				).ForAudience(diagnostic.Audience_Developer).WithError(err).
+					ForGameobject(attacker.GetID()).ForComponent(compbase.ComponentName_OnCollisionDestroy).
+					AtSource(eventHandler_OnCollisionDestroyHandler)
+			}
+			if slices.Contains(onCollisionDestroyComp.GetGroups(), target.GetGroup()) {
+				return &event.DestroyGameobjectEvent{
+					ObjID: target.GetID(),
+				}, nil
+			}
 		}
-		if slices.Contains(obj1_onCollisionDestroyComp.GetGroups(), obj2.GetGroup()) {
-			evts = append(evts, &event.DestroyGameobjectEvent{
-				ObjID: obj2.GetID(),
-			})
-		}
+		return nil, nil
 	}
 
-	comp, found = obj2.GetComponent(compbase.ComponentName_OnCollisionDestroy)
-	if found {
-		obj2_onCollisionDestroyComp, ok := comp.(*component.OnCollisionDestroy)
-		if !ok {
-			err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_OnCollisionDestroy, comp.GetComponentName())
-			return nil, diagnostic.NewDiagnostic(
-				diagnostic.Level_Error,
-				base.MsgComponentNotFound,
-			).ForAudience(diagnostic.Audience_Developer).WithError(err).
-				ForGameobject(obj2.GetID()).ForComponent(compbase.ComponentName_OnCollisionDestroy).
-				AtSource(eventHandler_OnCollisionDestroyHandler)
-		}
-		if slices.Contains(obj2_onCollisionDestroyComp.GetGroups(), obj1.GetGroup()) {
-			evts = append(evts, &event.DestroyGameobjectEvent{
-				ObjID: obj1.GetID(),
-			})
-		}
+	evt, diag := handleDestroy(obj1, obj2)
+	if diag != nil {
+		return nil, diag
+	}
+	if evt != nil {
+		evts = append(evts, evt)
+	}
+
+	evt, diag = handleDestroy(obj2, obj1)
+	if diag != nil {
+		return nil, diag
+	}
+	if evt != nil {
+		evts = append(evts, evt)
 	}
 
 	return evts, nil
@@ -151,66 +153,55 @@ func (ocdh *OnCollisionDamageHandler) Handle(evt models.Event, dt float64) ([]mo
 
 		The handler should only stop processing if both the objects do not have the component
 	*/
-	comp, found := obj1.GetComponent(compbase.ComponentName_OnCollisionDamage)
-	if found {
-		obj1_onCollisionDamageComp, ok := comp.(*component.OnCollisionDamage)
-		if !ok {
-			err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_OnCollisionDamage, comp.GetComponentName())
-			return nil, diagnostic.NewDiagnostic(
-				diagnostic.Level_Error,
-				base.MsgComponentNotFound,
-			).ForAudience(diagnostic.Audience_Developer).WithError(err).
-				ForGameobject(obj1.GetID()).ForComponent(compbase.ComponentName_OnCollisionDamage).
-				AtSource(eventHandler_OnCollisionDamageHandler)
-		}
-		damageCfg, ok := obj1_onCollisionDamageComp.GetDamageConfig(obj2.GetGroup())
-		attackTime := time.Now()
-		if ok && attackTime.Sub(damageCfg.LastAttackTime) > time.Millisecond*time.Duration(damageCfg.CoolDownMs) {
-			if err := obj1_onCollisionDamageComp.SetLastAttackTime(obj2.GetGroup(), attackTime); err != nil {
-				return evts, diagnostic.NewDiagnostic(
+
+	handleDamage := func(attacker, target *gameobject.Gameobject) (models.Event, *diagnostic.Diagnostic) {
+		comp, found := attacker.GetComponent(compbase.ComponentName_OnCollisionDamage)
+		if found {
+			onCollisionDamageComp, ok := comp.(*component.OnCollisionDamage)
+			if !ok {
+				err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_OnCollisionDamage, comp.GetComponentName())
+				return nil, diagnostic.NewDiagnostic(
 					diagnostic.Level_Error,
-					"failed to update last attack time",
+					base.MsgComponentNotFound,
 				).ForAudience(diagnostic.Audience_Developer).WithError(err).
-					ForGameobject(obj1.GetID()).ForComponent(compbase.ComponentName_OnCollisionDamage).
+					ForGameobject(attacker.GetID()).ForComponent(compbase.ComponentName_OnCollisionDamage).
 					AtSource(eventHandler_OnCollisionDamageHandler)
 			}
-			evts = append(evts, &event.DamageEvent{
-				ObjectID: obj2.GetID(),
-				Damage:   damageCfg.Damage,
-			})
-		}
-	}
-
-	comp, found = obj2.GetComponent(compbase.ComponentName_OnCollisionDamage)
-	if found {
-		obj2_onCollisionDamageComp, ok := comp.(*component.OnCollisionDamage)
-		if !ok {
-			err := base.NewErrComponentTypeMisMatch(compbase.ComponentName_OnCollisionDamage, comp.GetComponentName())
-			return nil, diagnostic.NewDiagnostic(
-				diagnostic.Level_Error,
-				base.MsgComponentNotFound,
-			).ForAudience(diagnostic.Audience_Developer).WithError(err).
-				ForGameobject(obj2.GetID()).ForComponent(compbase.ComponentName_OnCollisionDamage).
-				AtSource(eventHandler_OnCollisionDamageHandler)
-		}
-		damageCfg, ok := obj2_onCollisionDamageComp.GetDamageConfig(obj1.GetGroup())
-		attackTime := time.Now()
-		if ok && attackTime.Sub(damageCfg.LastAttackTime) > time.Millisecond*time.Duration(damageCfg.CoolDownMs) {
-			if err := obj2_onCollisionDamageComp.SetLastAttackTime(obj1.GetGroup(), attackTime); err != nil {
-				return evts, diagnostic.NewDiagnostic(
-					diagnostic.Level_Error,
-					"failed to update last attack time",
-				).ForAudience(diagnostic.Audience_Developer).WithError(err).
-					ForGameobject(obj2.GetID()).ForComponent(compbase.ComponentName_OnCollisionDamage).
-					AtSource(eventHandler_OnCollisionDamageHandler)
+			damageCfg, ok := onCollisionDamageComp.GetDamageConfig(target.GetGroup())
+			attackTime := time.Now()
+			if ok && attackTime.Sub(damageCfg.LastAttackTime) > time.Millisecond*time.Duration(damageCfg.CoolDownMs) {
+				if err := onCollisionDamageComp.SetLastAttackTime(target.GetGroup(), attackTime); err != nil {
+					return nil, diagnostic.NewDiagnostic(
+						diagnostic.Level_Error,
+						"failed to update last attack time",
+					).ForAudience(diagnostic.Audience_Developer).WithError(err).
+						ForGameobject(attacker.GetID()).ForComponent(compbase.ComponentName_OnCollisionDamage).
+						AtSource(eventHandler_OnCollisionDamageHandler)
+				}
+				return &event.DamageEvent{
+					ObjectID: target.GetID(),
+					Damage:   damageCfg.Damage,
+				}, nil
 			}
-			evts = append(evts, &event.DamageEvent{
-				ObjectID: obj1.GetID(),
-				Damage:   damageCfg.Damage,
-			})
 		}
+		return nil, nil
 	}
 
+	evt, diag := handleDamage(obj1, obj2)
+	if diag != nil {
+		return evts, diag
+	}
+	if evt != nil {
+		evts = append(evts, evt)
+	}
+
+	evt, diag = handleDamage(obj2, obj1)
+	if diag != nil {
+		return evts, diag
+	}
+	if evt != nil {
+		evts = append(evts, evt)
+	}
 	return evts, nil
 }
 
