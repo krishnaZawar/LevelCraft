@@ -13,6 +13,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type mockEvent struct {
@@ -122,7 +123,8 @@ func Test_MoveEventHandler(t *testing.T) {
 		x, y, w, h := 100.0, 100.0, 100.0, 100.0
 
 		obj := gameobject.NewGameobject(compRegistry)
-		obj.AddComponent(component.NewTransform(x, y, w, h))
+		err := obj.AddComponent(component.NewTransform(x, y, w, h))
+		require.NoError(t, err)
 		gsm.AddGameobject(obj)
 
 		handler := NewMoveEventHandler(gsm)

@@ -9,6 +9,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_AddGameobject(t *testing.T) {
@@ -52,7 +53,8 @@ func Test_GetGameState(t *testing.T) {
 	defVal := 100.0
 	gsm := NewGameStateManager()
 	obj := gameobject.NewGameobject(component.NewComponentRegistry(&input.InputMapping{}))
-	obj.AddComponent(component.NewTransform(defVal, defVal, defVal, defVal))
+	err := obj.AddComponent(component.NewTransform(defVal, defVal, defVal, defVal))
+	require.NoError(t, err)
 
 	gsm.AddGameobject(obj)
 

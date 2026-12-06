@@ -173,7 +173,7 @@ func Test_DuplicateGameobject(t *testing.T) {
 	app.Post("/gameobjects/:objectID/duplicate", DuplicateGameobject)
 
 	source := seedGameobject(t, "Player", "actors")
-	if !source.AddComponent(component.NewTransform(10, 20, 30, 40)) {
+	if err := source.AddComponent(component.NewTransform(10, 20, 30, 40)); err != nil {
 		t.Fatal("failed to attach a Transform to the source")
 	}
 

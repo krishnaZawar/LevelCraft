@@ -11,6 +11,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type mockEvent struct {
@@ -551,8 +552,10 @@ func Test_CollisionResolution(t *testing.T) {
 
 		secondaryObj := gameobject.NewGameobjectWithID(secondaryObjID, compRegistry)
 
-		_ = secondaryObj.AddComponent(component.NewTransform(100, 100, 100, 100))
-		_ = secondaryObj.AddComponent(component.NewCollider(false))
+		err := secondaryObj.AddComponent(component.NewTransform(100, 100, 100, 100))
+		require.NoError(t, err)
+		err = secondaryObj.AddComponent(component.NewCollider(false))
+		require.NoError(t, err)
 
 		gsm.AddGameobject(secondaryObj)
 
@@ -576,8 +579,10 @@ func Test_CollisionResolution(t *testing.T) {
 
 		primaryObj := gameobject.NewGameobjectWithID(primaryObjID, compRegistry)
 
-		_ = primaryObj.AddComponent(component.NewTransform(100, 100, 100, 100))
-		_ = primaryObj.AddComponent(component.NewCollider(false))
+		err := primaryObj.AddComponent(component.NewTransform(100, 100, 100, 100))
+		require.NoError(t, err)
+		err = primaryObj.AddComponent(component.NewCollider(false))
+		require.NoError(t, err)
 
 		gsm.AddGameobject(primaryObj)
 

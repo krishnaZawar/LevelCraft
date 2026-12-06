@@ -12,6 +12,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var inputMapping = &input.InputMapping{
@@ -72,7 +73,7 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 			ctxObjID:       "123",
 			input:          "KEY_A",
 			comp:           component.NewTransform(100.0, 100.0, 100.0, 100.0),
-			compData:       json.RawMessage(`{}`),
+			compData:       json.RawMessage(`{"x":100,"y":100,"w":100,"h":100}`),
 			expectedEvents: nil,
 			expectedDiagnostic: &diagnostic.Diagnostic{
 				Level:    diagnostic.Level_Error,
@@ -126,8 +127,8 @@ func Test_InputEventGeneratorHandle(t *testing.T) {
 			if tt.comp != nil {
 				err := tt.comp.BuildFromDetails(tt.compData)
 				assert.Nil(t, err)
-				ok := obj.AddComponent(tt.comp)
-				assert.Equal(t, true, ok)
+				err = obj.AddComponent(tt.comp)
+				require.NoError(t, err)
 			}
 
 			gsm.AddGameobject(obj)
