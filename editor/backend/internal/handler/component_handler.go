@@ -34,10 +34,10 @@ func AddComponent(ctx *fiber.Ctx) error {
 	}
 	comp := factory()
 
-	added := obj.AddComponent(comp)
-	if !added {
-		ls.Warn().Msgf("%s component already attached to gameobject with id: %s", componentName, gameobjectID)
-		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("component already attached to the gameobject"))
+	err := obj.AddComponent(comp)
+	if err != nil {
+		ls.ErrorWith(err).Msgf("failed to add component %s for gameobject %s", componentName, gameobjectID)
+		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("failed to attach component to gameobject"))
 	}
 
 	resp := entity.ComponentResponse{

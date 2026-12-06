@@ -12,6 +12,7 @@ import (
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_DamageEventHandler(t *testing.T) {
@@ -80,8 +81,8 @@ func Test_DamageEventHandler(t *testing.T) {
 
 		initialHealth := 100
 		healthComp := component.NewHealth(initialHealth)
-		ok := obj.AddComponent(healthComp)
-		assert.Equal(t, true, ok)
+		err := obj.AddComponent(healthComp)
+		require.NoError(t, err)
 
 		gsm.AddGameobject(obj)
 
@@ -109,8 +110,8 @@ func Test_DamageEventHandler(t *testing.T) {
 
 		initialHealth := 100
 		healthComp := component.NewHealth(initialHealth)
-		ok := obj.AddComponent(healthComp)
-		assert.Equal(t, true, ok)
+		err := obj.AddComponent(healthComp)
+		require.NoError(t, err)
 
 		gsm.AddGameobject(obj)
 
