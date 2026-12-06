@@ -108,7 +108,7 @@ func (t *Transform) BuildFromDetails(data json.RawMessage) error {
 		return err
 	}
 
-	if componentData.W <= minDimensionValue || componentData.H <= minDimensionValue {
+	if componentData.W < minDimensionValue || componentData.H < minDimensionValue {
 		return ErrDimensionBelowMinimum
 	}
 
