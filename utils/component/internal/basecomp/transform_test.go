@@ -40,6 +40,33 @@ func Test_UpdateTransform(t *testing.T) {
 	assert.Equal(t, h, actualH)
 }
 
+func Test_UpdateDimension(t *testing.T) {
+	t.Run("both are positive", func(t *testing.T) {
+		tr := NewTransform(20, 20, 20, 20)
+		w, h := 10.0, 10.0
+		tr.UpdateDimension(w, h)
+		foundW, foundH := tr.GetDimension()
+		assert.Equal(t, w, foundW)
+		assert.Equal(t, h, foundH)
+	})
+	t.Run("w is -ve", func(t *testing.T) {
+		tr := NewTransform(20, 20, 20, 20)
+		w, h := -10.0, 10.0
+		tr.UpdateDimension(w, h)
+		foundW, foundH := tr.GetDimension()
+		assert.Equal(t, minDimensionValue, foundW)
+		assert.Equal(t, h, foundH)
+	})
+	t.Run("h is -ve", func(t *testing.T) {
+		tr := NewTransform(20, 20, 20, 20)
+		w, h := 10.0, -10.0
+		tr.UpdateDimension(w, h)
+		foundW, foundH := tr.GetDimension()
+		assert.Equal(t, w, foundW)
+		assert.Equal(t, minDimensionValue, foundH)
+	})
+}
+
 func Test_MarshalAndUnmarshalTransform(t *testing.T) {
 	x, y, w, h := 100.0, 120.0, 140.0, 160.0
 	expected := NewTransform(x, y, w, h)
@@ -55,40 +82,111 @@ func Test_MarshalAndUnmarshalTransform(t *testing.T) {
 }
 
 func Test_UnmarshalTransform(t *testing.T) {
-	t.Run("valid unmarshal", func(t *testing.T) {
-		data := json.RawMessage(
-			`{
-			"x": 100,
-			"y": 120,
-			"w": 140,
-			"h": 160
-			}`,
-		)
-		comp := NewBaseTransform()
-		err := comp.BuildFromDetails(data)
-		assert.Nil(t, err)
+	tests := []struct {
+		name         string
+		baseComp     *Transform
+		data         json.RawMessage
+		expectedErr  bool
+		expectedComp *Transform
+	}{
+		{
+			name:     "valid unmarshal",
+			baseComp: NewBaseTransform(),
+			data: json.RawMessage(
+				`{
+					"x": 100,
+					"y": 120,
+					"w": 140,
+					"h": 160
+				}`,
+			),
+			expectedErr:  false,
+			expectedComp: NewTransform(100, 120, 140, 160),
+		},
+		{
+			name:     "invalid unmarshal",
+			baseComp: NewBaseTransform(),
+			data: json.RawMessage(
+				`{
+					"x": 100,
+					"y": 120,
+					"w": 140
+					"h": 160
+				}`,
+			),
+			expectedErr:  true,
+			expectedComp: NewBaseTransform(),
+		},
+		{
+			name:     "w is zero",
+			baseComp: NewBaseTransform(),
+			data: json.RawMessage(
+				`{
+					"x": 100,
+					"y": 120,
+					"w": 0,
+					"h": 160
+				}`,
+			),
+			expectedErr:  true,
+			expectedComp: NewBaseTransform(),
+		},
+		{
+			name:     "w is -ve",
+			baseComp: NewBaseTransform(),
+			data: json.RawMessage(
+				`{
+					"x": 100,
+					"y": 120,
+					"w": -10,
+					"h": 160
+				}`,
+			),
+			expectedErr:  true,
+			expectedComp: NewBaseTransform(),
+		},
+		{
+			name:     "h is zero",
+			baseComp: NewBaseTransform(),
+			data: json.RawMessage(
+				`{
+					"x": 100,
+					"y": 120,
+					"w": 140,
+					"h": 0
+				}`,
+			),
+			expectedErr:  true,
+			expectedComp: NewBaseTransform(),
+		},
+		{
+			name:     "h is -ve",
+			baseComp: NewBaseTransform(),
+			data: json.RawMessage(
+				`{
+					"x": 100,
+					"y": 120,
+					"w": 10,
+					"h": -10
+				}`,
+			),
+			expectedErr:  true,
+			expectedComp: NewBaseTransform(),
+		},
+	}
 
-		assert.Equal(t, 100.0, comp.x)
-		assert.Equal(t, 120.0, comp.y)
-		assert.Equal(t, 140.0, comp.w)
-		assert.Equal(t, 160.0, comp.h)
-	})
-	t.Run("invalid unmarshal", func(t *testing.T) {
-		data := json.RawMessage(
-			`{
-			"x": 100,
-			"y": 120,
-			"w": 140
-			"h": 160
-			}`,
-		)
-		comp := NewBaseTransform()
-		err := comp.BuildFromDetails(data)
-		assert.NotNil(t, err)
-
-		assert.Equal(t, defaultTransformValue, comp.x)
-		assert.Equal(t, defaultTransformValue, comp.y)
-		assert.Equal(t, defaultTransformValue, comp.w)
-		assert.Equal(t, defaultTransformValue, comp.h)
-	})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.baseComp.BuildFromDetails(tt.data)
+			if tt.expectedErr {
+				assert.NotNil(t, err)
+			} else {
+				assert.Nil(t, err)
+			}
+			assert.Equal(t, tt.expectedComp.x, tt.baseComp.x)
+			assert.Equal(t, tt.expectedComp.y, tt.baseComp.y)
+			assert.Equal(t, tt.expectedComp.w, tt.baseComp.w)
+			assert.Equal(t, tt.expectedComp.h, tt.baseComp.h)
+		})
+	}
 }

@@ -13,9 +13,15 @@ var (
 	ErrExpectedString               = errors.New("GameobjectError: Expected string value")
 	ErrComponentsStructureIncorrect = errors.New("GamobjectError: Components structure was incorrect")
 	ErrObjectIDCorrupted            = errors.New("GameobjectError: ObjectID was corrupted")
+	ErrNilComponentPassed           = errors.New("GameobjectError: nil component passed for addition")
+	ErrComponentNotPointer          = errors.New("GameobjectError: the component passed is not of pointer type")
+	ErrRegistryNotFound             = errors.New("GameobjectError: component registry not found")
 
 	NewErrComponentNotFound = func(compName string) error {
 		return fmt.Errorf("GameobjectError: Component %s not found", compName)
+	}
+	NewErrDuplicateComponentDetails = func(compName string) error {
+		return fmt.Errorf("GameobjectError: Duplicate component details found for %s", compName)
 	}
 )
 
@@ -70,16 +76,23 @@ func NewGameobjectWithID(id string, registry *component.ComponentRegistry) *Game
 // Adds a new Component to the gameobject
 //
 // Rejects the addition if already a Component of that type resides with the gameobject
-func (g *Gameobject) AddComponent(comp component.Component) bool {
-	if comp == nil || reflect.ValueOf(comp).IsNil() {
-		return false
+func (g *Gameobject) AddComponent(comp component.Component) error {
+	if comp == nil {
+		return ErrNilComponentPassed
+	}
+	value := reflect.ValueOf(comp)
+	if value.Kind() != reflect.Pointer {
+		return ErrComponentNotPointer
+	}
+	if value.IsNil() {
+		return ErrNilComponentPassed
 	}
 	_, ok := g.components[comp.GetComponentName()]
 	if ok {
-		return false
+		return NewErrDuplicateComponentDetails(comp.GetComponentName())
 	}
 	g.components[comp.GetComponentName()] = comp
-	return true
+	return nil
 }
 
 // removes an existing component from the gameobject
@@ -126,9 +139,13 @@ func (g *Gameobject) BuildFromDetails(data GameobjectDetails) error {
 		return ErrObjectIDCorrupted
 	}
 
-	g.SetName(data.Name)
-	g.SetGroup(data.Group)
+	intermediary := &Gameobject{
+		components: map[string]component.Component{},
+	}
 
+	if g.registry == nil {
+		return ErrRegistryNotFound
+	}
 	for _, compDetails := range data.Components {
 		factory, found := g.registry.GetComponent(compDetails.Name)
 		if !found {
@@ -139,8 +156,14 @@ func (g *Gameobject) BuildFromDetails(data GameobjectDetails) error {
 		if err != nil {
 			return err
 		}
-		g.AddComponent(comp)
+		if err := intermediary.AddComponent(comp); err != nil {
+			return err
+		}
 	}
+
+	g.SetName(data.Name)
+	g.SetGroup(data.Group)
+	g.components = intermediary.components
 
 	return nil
 }

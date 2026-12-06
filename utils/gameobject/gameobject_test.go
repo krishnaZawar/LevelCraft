@@ -8,11 +8,30 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const (
 	componentName = "component"
 )
+
+type ValueMockComponent struct{}
+
+func (ValueMockComponent) GetComponentName() string {
+	return "value-component"
+}
+
+func (ValueMockComponent) GetComponentDetails() component.ComponentDetails {
+	return component.ComponentDetails{Name: "value-component"}
+}
+
+func (ValueMockComponent) BuildFromDetails(json.RawMessage) error {
+	return nil
+}
+
+func (ValueMockComponent) HandlesInput(string) bool {
+	return false
+}
 
 type MockComponent struct {
 	mockGetComponentName    func() string
@@ -88,13 +107,24 @@ func Test_AddComponent(t *testing.T) {
 	obj := NewGameobject(registry)
 
 	t.Run("when nil component is passed", func(t *testing.T) {
-		ok := obj.AddComponent(nil)
-		assert.Equal(t, false, ok)
+		err := obj.AddComponent(nil)
+		require.Error(t, err)
+	})
+
+	t.Run("when typed nil pointer is passed", func(t *testing.T) {
+		var nilComp *MockComponent
+		err := obj.AddComponent(nilComp)
+		require.Error(t, err)
+	})
+
+	t.Run("when non-pointer component is passed", func(t *testing.T) {
+		err := obj.AddComponent(ValueMockComponent{})
+		require.Error(t, err)
 	})
 
 	t.Run("when component does not exist", func(t *testing.T) {
-		ok := obj.AddComponent(comp)
-		assert.Equal(t, true, ok)
+		err := obj.AddComponent(comp)
+		require.NoError(t, err)
 
 		val, ok := obj.GetComponent(comp.GetComponentName())
 		assert.Equal(t, true, ok)
@@ -102,14 +132,15 @@ func Test_AddComponent(t *testing.T) {
 	})
 
 	t.Run("when component exists", func(t *testing.T) {
-		ok := obj.AddComponent(comp)
-		assert.Equal(t, false, ok)
+		err := obj.AddComponent(comp)
+		require.Error(t, err)
 	})
 }
 
 func Test_RemoveComponent(t *testing.T) {
 	obj := NewGameobject(registry)
-	obj.AddComponent(comp)
+	err := obj.AddComponent(comp)
+	require.NoError(t, err)
 	t.Run("delete non existent component", func(t *testing.T) {
 		obj.RemoveComponent("")
 		val, ok := obj.GetComponent(comp.GetComponentName())
@@ -133,8 +164,8 @@ func Test_GetComponent(t *testing.T) {
 	})
 
 	t.Run("when component exists", func(t *testing.T) {
-		ok := obj.AddComponent(comp)
-		assert.Equal(t, true, ok)
+		err := obj.AddComponent(comp)
+		require.NoError(t, err)
 
 		val, ok := obj.GetComponent(comp.GetComponentName())
 		assert.Equal(t, true, ok)
@@ -151,8 +182,8 @@ func Test_ListComponents(t *testing.T) {
 	})
 
 	t.Run("when components present", func(t *testing.T) {
-		ok := obj.AddComponent(comp)
-		assert.Equal(t, true, ok)
+		err := obj.AddComponent(comp)
+		require.NoError(t, err)
 
 		list := obj.ListComponents()
 		assert.Equal(t, []component.Component{comp}, list)
@@ -160,34 +191,109 @@ func Test_ListComponents(t *testing.T) {
 }
 
 func Test_BuildFromDetails(t *testing.T) {
-	obj := NewGameobject(registry)
-	obj.registry = registry
+	t.Run("no duplicate component details", func(t *testing.T) {
+		obj := NewGameobject(registry)
+		obj.registry = registry
 
-	id := obj.GetID()
-	name, group := "name", "group"
+		id := obj.GetID()
+		name, group := "name", "group"
 
-	var comp component.Component = component.NewTransform(100, 100, 100, 100)
+		var comp component.Component = component.NewTransform(100, 100, 100, 100)
 
-	data := GameobjectDetails{
-		Id:    obj.GetID(),
-		Name:  name,
-		Group: group,
-		Components: []component.ComponentDetails{
-			comp.GetComponentDetails(),
-		},
-	}
+		data := GameobjectDetails{
+			Id:    obj.GetID(),
+			Name:  name,
+			Group: group,
+			Components: []component.ComponentDetails{
+				comp.GetComponentDetails(),
+			},
+		}
 
-	err := obj.BuildFromDetails(data)
-	assert.Nil(t, err)
+		err := obj.BuildFromDetails(data)
+		assert.Nil(t, err)
 
-	objComp, found := obj.GetComponent(base.ComponentName_Transform)
+		objComp, found := obj.GetComponent(base.ComponentName_Transform)
 
-	assert.Equal(t, true, found)
-	assert.Equal(t, id, obj.GetID())
-	assert.Equal(t, name, obj.GetName())
-	assert.Equal(t, group, obj.GetGroup())
-	assert.Equal(t, 1, len(obj.components))
-	assert.Equal(t, comp.GetComponentDetails(), objComp.GetComponentDetails())
+		assert.Equal(t, true, found)
+		assert.Equal(t, id, obj.GetID())
+		assert.Equal(t, name, obj.GetName())
+		assert.Equal(t, group, obj.GetGroup())
+		assert.Equal(t, 1, len(obj.components))
+		assert.Equal(t, comp.GetComponentDetails(), objComp.GetComponentDetails())
+	})
+
+	t.Run("duplicate component details", func(t *testing.T) {
+		obj := NewGameobject(registry)
+		obj.registry = registry
+
+		name, group := "name", "group"
+
+		var comp component.Component = component.NewTransform(100, 100, 100, 100)
+
+		data := GameobjectDetails{
+			Id:    obj.GetID(),
+			Name:  name,
+			Group: group,
+			Components: []component.ComponentDetails{
+				comp.GetComponentDetails(),
+				comp.GetComponentDetails(),
+			},
+		}
+
+		err := obj.BuildFromDetails(data)
+		require.Error(t, err)
+
+		compList := obj.ListComponents()
+		assert.Equal(t, 0, len(compList))
+	})
+
+	t.Run("nil registry passed", func(t *testing.T) {
+		obj := NewGameobject(nil)
+
+		name, group := "name", "group"
+
+		var comp component.Component = component.NewTransform(100, 100, 100, 100)
+
+		data := GameobjectDetails{
+			Id:    obj.GetID(),
+			Name:  name,
+			Group: group,
+			Components: []component.ComponentDetails{
+				comp.GetComponentDetails(),
+				comp.GetComponentDetails(),
+			},
+		}
+
+		err := obj.BuildFromDetails(data)
+		require.Error(t, err)
+
+		compList := obj.ListComponents()
+		assert.Equal(t, 0, len(compList))
+	})
+
+	t.Run("id corrupted", func(t *testing.T) {
+		obj := NewGameobject(nil)
+
+		name, group := "name", "group"
+
+		var comp component.Component = component.NewTransform(100, 100, 100, 100)
+
+		data := GameobjectDetails{
+			Id:    obj.GetID() + "seed",
+			Name:  name,
+			Group: group,
+			Components: []component.ComponentDetails{
+				comp.GetComponentDetails(),
+				comp.GetComponentDetails(),
+			},
+		}
+
+		err := obj.BuildFromDetails(data)
+		require.Error(t, err)
+
+		compList := obj.ListComponents()
+		assert.Equal(t, 0, len(compList))
+	})
 }
 func Test_GetGameobjectDetails(t *testing.T) {
 	obj := NewGameobject(registry)
@@ -196,7 +302,8 @@ func Test_GetGameobjectDetails(t *testing.T) {
 	obj.SetGroup(group)
 	obj.SetName(name)
 
-	_ = obj.AddComponent(comp)
+	err := obj.AddComponent(comp)
+	require.NoError(t, err)
 
 	data := obj.GetGameobjectDetails()
 
