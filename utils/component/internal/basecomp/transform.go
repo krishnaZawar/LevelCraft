@@ -2,6 +2,7 @@ package basecomp
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/component/internal/models"
@@ -10,6 +11,13 @@ import (
 const (
 	// default value of each attribute for the base transform object
 	defaultTransformValue = 100.0
+
+	// minimum value any dimension should hold
+	minDimensionValue = 1.0
+)
+
+var (
+	ErrDimensionBelowMinimum = fmt.Errorf("ComponentError: dimensions of the gameobject should have a minimum value of %f", minDimensionValue)
 )
 
 // Transform is used to determine the position and dimension of any object in the game scene
@@ -68,8 +76,8 @@ func (t *Transform) UpdatePosition(x float64, y float64) {
 
 // Updates the dimension of the object
 func (t *Transform) UpdateDimension(w float64, h float64) {
-	t.w = w
-	t.h = h
+	t.w = max(minDimensionValue, w)
+	t.h = max(minDimensionValue, h)
 }
 
 // Returns the name of the component
@@ -98,6 +106,10 @@ func (t *Transform) BuildFromDetails(data json.RawMessage) error {
 	err := json.Unmarshal(data, &componentData)
 	if err != nil {
 		return err
+	}
+
+	if componentData.W <= minDimensionValue || componentData.H <= minDimensionValue {
+		return ErrDimensionBelowMinimum
 	}
 
 	t.x = componentData.X
