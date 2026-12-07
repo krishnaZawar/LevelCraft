@@ -1,7 +1,9 @@
 package models
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 )
@@ -10,6 +12,27 @@ import (
 type CommandRequest struct {
 	RequestType    string          `json:"requestType"`    // The type of request made to determine how it should be handled
 	RequestDetails json.RawMessage `json:"requestDetails"` // holds the request specific details
+}
+
+func (c *CommandRequest) Validate() error {
+	if c.RequestType == "" {
+		return errors.New("error: requestType is empty")
+	}
+	details := bytes.TrimSpace(c.RequestDetails)
+
+	if len(details) == 0 {
+		return errors.New("error: requestDetails is empty")
+	}
+
+	if !json.Valid(details) {
+		return errors.New("error: requestDetails contains invalid JSON")
+	}
+
+	if bytes.Equal(details, []byte("null")) {
+		return errors.New("error: requestDetails cannot be null")
+	}
+
+	return nil
 }
 
 // Command is what holds the actual request data and performs processing on it
