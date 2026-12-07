@@ -92,13 +92,31 @@ func readLoopIter(c *websocket.Conn, cmdQueue *queue.CommandQueue) error {
 		return nil
 	}
 
+	if req != nil {
+		if err := req.Validate(); err != nil {
+			ls.Handle(
+				diagnostic.NewDiagnostic(
+					diagnostic.Level_Error,
+					"CommandRequest validation failed",
+				).ForAudience(diagnostic.Audience_Developer).WithError(err),
+			)
+			return nil
+		}
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Info,
+				fmt.Sprintf("CommandRequest of type %s received", req.RequestType),
+			).ForAudience(diagnostic.Audience_Developer),
+		)
+		cmdQueue.Ingest(*req)
+		return nil
+	}
 	ls.Handle(
 		diagnostic.NewDiagnostic(
-			diagnostic.Level_Info,
-			fmt.Sprintf("CommandRequest of type %s received", req.RequestType),
+			diagnostic.Level_Warn,
+			"null message received",
 		).ForAudience(diagnostic.Audience_Developer),
 	)
-	cmdQueue.Ingest(*req)
 	return nil
 }
 
