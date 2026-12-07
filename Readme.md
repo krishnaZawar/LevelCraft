@@ -105,9 +105,7 @@ The orchestrator starts the application and its required processes.
 
 Watch LevelCraft in action as a simple game is created, configured, and played using the visual editor.
 
-<video src="./assets/gameplay-video.mp4" controls width="100%">
-  Your browser does not support embedded videos.
-</video>
+https://github.com/user-attachments/assets/31e23961-a01e-4204-ac6a-3cc71c3a8d2e
 
 ## Documentation
 
