@@ -79,3 +79,36 @@ components:
           - field: immovable
             label: Immovable
             input: checkbox
+
+  Health:
+    description: Vitality the object has left.
+    rows:
+      - fields:
+          - { field: health, label: Health, input: number, min: 1 }
+
+  OnCollisionDestroy:
+    description: Destroy objects of these groups on collision.
+    rows:
+      - fields:
+          - field: groups
+            label: Groups destroyed
+            input: list
+            addLabel: Add group
+            item: { input: select, optionsFrom: groups, label: Group }
+
+  OnCollisionDamage:
+    description: Damage objects of a group on collision, one rule per group.
+    rows:
+      - fields:
+          - field: configs
+            label: Damage rules
+            input: list
+            addLabel: Add rule
+            item:
+              fields:
+                - { field: groupName, label: Group, input: select, optionsFrom: groups }
+                # the engine rejects a damage or cooldown of zero, so a rule
+                # starts at the smallest value it will accept rather than at
+                # one that cannot be saved
+                - { field: damage, label: Damage, input: number, min: 1, default: 1 }
+                - { field: coolDownMs, label: Cooldown (ms), input: number, min: 1, default: 500 }

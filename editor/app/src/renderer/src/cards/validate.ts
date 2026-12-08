@@ -18,7 +18,9 @@ import {
   type Condition,
   type FieldConfig,
   type InputType,
+  type ListItemConfig,
   type OptionSource,
+  type ScalarInput,
   type RowConfig,
   type SelectOption
 } from './types'
@@ -151,6 +153,86 @@ function readBounds(
   }
 }
 
+// A block entry: several named fields, edited together.
+function readBlockItem(
+  raw: Record<string, unknown>,
+  where: string,
+  problems: Problems
+): ListItemConfig | undefined {
+  if (!Array.isArray(raw.fields) || raw.fields.length === 0) {
+    problems.push(`${where}.item: "fields" must be a non-empty list`)
+    return undefined
+  }
+
+  const fields: FieldConfig[] = []
+  const seen = new Set<string>()
+
+  for (const [index, rawField] of raw.fields.entries()) {
+    const field = readField(rawField, `${where}.item.fields[${index}]`, problems)
+    if (!field) continue
+    if (field.input === 'list') {
+      problems.push(`${where}.item.fields[${index}]: a list cannot contain another list`)
+      continue
+    }
+    if (seen.has(field.field)) {
+      problems.push(`${where}.item: "${field.field}" appears more than once in an entry`)
+    }
+    seen.add(field.field)
+    fields.push(field)
+  }
+
+  return { label: typeof raw.label === 'string' ? raw.label : undefined, fields }
+}
+
+// A value entry: one widget per entry, such as a list of group names.
+function readValueItem(
+  raw: Record<string, unknown>,
+  where: string,
+  problems: Problems
+): ListItemConfig | undefined {
+  if (!INPUT_TYPES.includes(raw.input as InputType) || raw.input === 'list') {
+    problems.push(`${where}.item: unknown entry input ${describe(raw.input)}`)
+    return undefined
+  }
+
+  const item: ListItemConfig = {
+    label: typeof raw.label === 'string' ? raw.label : undefined,
+    input: raw.input as ScalarInput,
+    optionsFrom: readOptionSource(raw.optionsFrom, `${where}.item`, problems),
+    options: readOptions(raw.options, `${where}.item`, problems)
+  }
+
+  for (const key of ['min', 'max', 'step'] as const) {
+    if (typeof raw[key] === 'number') item[key] = raw[key]
+  }
+
+  if (item.input === 'select' && !item.options && !item.optionsFrom) {
+    problems.push(`${where}.item: a select entry needs "options" or "optionsFrom"`)
+  }
+
+  return item
+}
+
+// A list entry: one value, or a block of named fields. Never both, and never
+// another list.
+function readListItem(raw: unknown, where: string, problems: Problems): ListItemConfig | undefined {
+  if (!isRecord(raw)) {
+    problems.push(`${where}: a list needs an "item" mapping describing its entries`)
+    return undefined
+  }
+
+  const hasFields = raw.fields !== undefined
+  const hasInput = raw.input !== undefined
+  if (hasFields === hasInput) {
+    problems.push(
+      `${where}.item: set exactly one of "input" (a value per entry) or "fields" (a block per entry)`
+    )
+    return undefined
+  }
+
+  return hasFields ? readBlockItem(raw, where, problems) : readValueItem(raw, where, problems)
+}
+
 function readField(raw: unknown, where: string, problems: Problems): FieldConfig | undefined {
   if (!isRecord(raw)) {
     problems.push(`${where}: each field must be a mapping`)
@@ -183,6 +265,21 @@ function readField(raw: unknown, where: string, problems: Problems): FieldConfig
 
   if (input === 'select' && !config.options && !config.optionsFrom) {
     problems.push(`${where}: a select needs "options" or "optionsFrom"`)
+  }
+
+  if (input === 'list') {
+    config.item = readListItem(raw.item, where, problems)
+    if (typeof raw.addLabel === 'string') config.addLabel = raw.addLabel
+  } else if (raw.item !== undefined) {
+    problems.push(`${where}: "item" only applies to a list`)
+  }
+
+  if (raw.default !== undefined) {
+    if (!isScalar(raw.default)) {
+      problems.push(`${where}: default must be a string, number or boolean`)
+    } else {
+      config.default = raw.default
+    }
   }
 
   return config

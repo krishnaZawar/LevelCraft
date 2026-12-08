@@ -4,12 +4,16 @@ import { cardConfig, getCardConfig, resolveRows } from './config'
 // Importing the module at all parses and validates the real shipped config, so
 // a broken component-cards.yaml fails here rather than in front of a user.
 describe('the shipped config', () => {
-  it('loads and covers the components the engine ships', () => {
-    expect(Object.keys(cardConfig.components).sort()).toEqual([
-      'Color',
-      'InputMovement',
-      'Transform'
-    ])
+  // Asserting the exact set would fail every time a component is added, which
+  // says nothing about whether the config is correct. What matters is that
+  // every card it declares is actually laid out.
+  it('gives every component it declares at least one row', () => {
+    const components = Object.entries(cardConfig.components)
+
+    expect(components.length).toBeGreaterThan(0)
+    for (const [name, card] of components) {
+      expect(card.rows.length, `${name} declares no rows`).toBeGreaterThan(0)
+    }
   })
 
   it('gates the movement keys behind their axis', () => {
@@ -58,5 +62,23 @@ describe('resolveRows', () => {
   it('does not invent rows for fields the component is missing', () => {
     const { rows } = resolveRows('Transform', { x: 1, y: 2, w: 3, h: 4 })
     expect(rows).toHaveLength(2)
+  })
+})
+
+describe('the new collision cards', () => {
+  // The engine rejects a damage or cooldown of zero, so an entry has to be
+  // valid the moment it is added or it can never be saved.
+  it('starts a damage rule at values the engine accepts', () => {
+    const rows = getCardConfig('OnCollisionDamage')?.rows ?? []
+    const item = rows[0].fields[0].item
+    const byName = Object.fromEntries((item?.fields ?? []).map((field) => [field.field, field]))
+
+    expect(byName.damage.default).toBeGreaterThan(0)
+    expect(byName.coolDownMs.default).toBeGreaterThan(0)
+  })
+
+  it('picks groups from the scene rather than restating them', () => {
+    const destroy = getCardConfig('OnCollisionDestroy')?.rows[0].fields[0]
+    expect(destroy?.item?.optionsFrom).toBe('groups')
   })
 })

@@ -294,3 +294,19 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
       availableComponents: []
     })
 }))
+
+/**
+ * The groups the current scene actually uses, for any card field that asks to
+ * pick one.
+ *
+ * Takes the objects rather than the store so it can be memoised by the caller.
+ * Used as a zustand selector it would loop forever: it builds a new array on
+ * every call, which the store reads as a change on every render.
+ */
+export function sceneGroupsFrom(gameObjects: GameState): { value: string; label: string }[] {
+  const groups = new Set<string>()
+  for (const object of Object.values(gameObjects)) {
+    if (object.group) groups.add(object.group)
+  }
+  return [...groups].sort().map((group) => ({ value: group, label: group }))
+}
