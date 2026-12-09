@@ -169,6 +169,133 @@ components:
   })
 })
 
+describe('lists', () => {
+  it('accepts a list of values', () => {
+    const config = validate(`
+version: 1
+components:
+  OnCollisionDestroy:
+    rows:
+      - fields:
+          - field: groups
+            input: list
+            item: { input: select, optionsFrom: groups }
+`)
+    const field = config.components.OnCollisionDestroy.rows[0].fields[0]
+    expect(field.item?.input).toBe('select')
+    expect(field.item?.fields).toBeUndefined()
+  })
+
+  it('accepts a list of blocks', () => {
+    const config = validate(`
+version: 1
+components:
+  OnCollisionDamage:
+    rows:
+      - fields:
+          - field: configs
+            input: list
+            item:
+              fields:
+                - { field: groupName, input: text }
+                - { field: damage, input: number, default: 1 }
+`)
+    const item = config.components.OnCollisionDamage.rows[0].fields[0].item
+    expect(item?.fields?.map((field) => field.field)).toEqual(['groupName', 'damage'])
+    expect(item?.fields?.[1].default).toBe(1)
+  })
+
+  it('rejects a list with no item', () => {
+    expect(
+      problemsFrom(`
+version: 1
+components:
+  C:
+    rows:
+      - fields: [{ field: groups, input: list }]
+`)
+    ).toContain('needs an "item"')
+  })
+
+  // One or the other: a value entry and a block entry are different widgets,
+  // and an item claiming both says nothing about which to draw.
+  it('rejects an item that is both a value and a block', () => {
+    expect(
+      problemsFrom(`
+version: 1
+components:
+  C:
+    rows:
+      - fields:
+          - field: groups
+            input: list
+            item:
+              input: text
+              fields: [{ field: a, input: text }]
+`)
+    ).toContain('exactly one of "input"')
+  })
+
+  it('rejects a list nested in a list', () => {
+    expect(
+      problemsFrom(`
+version: 1
+components:
+  C:
+    rows:
+      - fields:
+          - field: outer
+            input: list
+            item:
+              fields:
+                - { field: inner, input: list, item: { input: text } }
+`)
+    ).toContain('cannot contain another list')
+  })
+
+  it('rejects the same field twice inside one entry', () => {
+    expect(
+      problemsFrom(`
+version: 1
+components:
+  C:
+    rows:
+      - fields:
+          - field: configs
+            input: list
+            item:
+              fields:
+                - { field: damage, input: number }
+                - { field: damage, input: number }
+`)
+    ).toContain('appears more than once in an entry')
+  })
+
+  it('rejects a select entry with nowhere to get its options', () => {
+    expect(
+      problemsFrom(`
+version: 1
+components:
+  C:
+    rows:
+      - fields: [{ field: groups, input: list, item: { input: select } }]
+`)
+    ).toContain('a select entry needs')
+  })
+
+  it('rejects item on a field that is not a list', () => {
+    expect(
+      problemsFrom(`
+version: 1
+components:
+  C:
+    rows:
+      - fields: [{ field: speed, input: number, item: { input: text } }]
+`)
+    ).toContain('"item" only applies to a list')
+  })
+})
+
 describe('conditions and enables', () => {
   // A condition on a field the card never shows can never become true, which
   // makes the row it guards dead rather than conditional.

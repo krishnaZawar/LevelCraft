@@ -20,6 +20,14 @@ interface FieldProps<T> {
   config: FieldConfig
   value: T
   onCommit: (value: T) => void
+  // Inside a list block the width is scarce, so the label goes above the
+  // control rather than beside it. A long label sitting alongside leaves the
+  // input too narrow to read what is in it.
+  stacked?: boolean
+}
+
+function shellClass(stacked?: boolean): string {
+  return stacked ? 'flex min-w-0 flex-col items-start gap-1' : 'flex min-w-0 items-center gap-2'
 }
 
 function FieldLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -35,7 +43,12 @@ function FieldLabel({ children }: { children: React.ReactNode }): React.JSX.Elem
  * clamps rather than rejecting — matching how most inspectors behave instead
  * of sending an out-of-range value and finding out the backend refused it.
  */
-export function NumberField({ config, value, onCommit }: FieldProps<number>): React.JSX.Element {
+export function NumberField({
+  config,
+  value,
+  onCommit,
+  stacked
+}: FieldProps<number>): React.JSX.Element {
   const [text, setText] = useState(String(value))
   const isInvalid = text.trim() !== '' && !Number.isFinite(Number(text))
 
@@ -53,7 +66,7 @@ export function NumberField({ config, value, onCommit }: FieldProps<number>): Re
   }
 
   return (
-    <label className="flex min-w-0 items-center gap-2" title={config.help}>
+    <label className={shellClass(stacked)} title={config.help}>
       <FieldLabel>{config.label}</FieldLabel>
       <Input
         value={text}
@@ -74,11 +87,16 @@ export function NumberField({ config, value, onCommit }: FieldProps<number>): Re
   )
 }
 
-export function TextField({ config, value, onCommit }: FieldProps<string>): React.JSX.Element {
+export function TextField({
+  config,
+  value,
+  onCommit,
+  stacked
+}: FieldProps<string>): React.JSX.Element {
   const [text, setText] = useState(value)
 
   return (
-    <label className="flex min-w-0 items-center gap-2" title={config.help}>
+    <label className={shellClass(stacked)} title={config.help}>
       <FieldLabel>{config.label}</FieldLabel>
       <Input
         value={text}
@@ -98,9 +116,14 @@ export function TextField({ config, value, onCommit }: FieldProps<string>): Reac
   )
 }
 
-export function CheckboxField({ config, value, onCommit }: FieldProps<boolean>): React.JSX.Element {
+export function CheckboxField({
+  config,
+  value,
+  onCommit,
+  stacked
+}: FieldProps<boolean>): React.JSX.Element {
   return (
-    <label className="flex min-w-0 items-center gap-2" title={config.help}>
+    <label className={shellClass(stacked)} title={config.help}>
       <Checkbox
         checked={value}
         aria-label={config.label}
@@ -115,7 +138,12 @@ export function CheckboxField({ config, value, onCommit }: FieldProps<boolean>):
  * Commits only when the drag ends. Committing per pixel would send a request
  * for every intermediate value the thumb passes through.
  */
-export function SliderField({ config, value, onCommit }: FieldProps<number>): React.JSX.Element {
+export function SliderField({
+  config,
+  value,
+  onCommit,
+  stacked
+}: FieldProps<number>): React.JSX.Element {
   const [draft, setDraft] = useState(value)
   // Synced from the prop during render rather than by remounting on each
   // change: a remount would drop focus, so holding an arrow key would commit
@@ -130,7 +158,7 @@ export function SliderField({ config, value, onCommit }: FieldProps<number>): Re
   const max = config.max ?? 100
 
   return (
-    <label className="flex min-w-0 items-center gap-2" title={config.help}>
+    <label className={shellClass(stacked)} title={config.help}>
       <FieldLabel>{config.label}</FieldLabel>
       <Slider
         value={[draft]}
@@ -155,10 +183,11 @@ export function SelectField({
   config,
   value,
   options,
-  onCommit
+  onCommit,
+  stacked
 }: FieldProps<string> & { options: SelectOption[] }): React.JSX.Element {
   return (
-    <label className="flex min-w-0 items-center gap-2" title={config.help}>
+    <label className={shellClass(stacked)} title={config.help}>
       <FieldLabel>{config.label}</FieldLabel>
       <Select value={value || undefined} onValueChange={onCommit}>
         <SelectTrigger

@@ -3,9 +3,12 @@
 // This is the only place that decides how a field is edited, which is what
 // keeps every card consistent no matter who adds the next component.
 
-import { useEditorStore } from '@/store/editorStore'
+import { useMemo } from 'react'
+import { sceneGroupsFrom, useEditorStore } from '@/store/editorStore'
 import { resolveRows } from './config'
-import { CheckboxField, NumberField, SelectField, SliderField, TextField } from './fields'
+import { CheckboxField } from './fields'
+import { renderScalarField } from './entries'
+import { ListField } from './ListField'
 import type { Condition, FieldConfig, InputType, SelectOption } from './types'
 
 // The narrowest each widget stays usable at, in rem. A row pairs its fields
@@ -19,7 +22,10 @@ const MIN_FIELD_WIDTH: Record<InputType, number> = {
   // a label, a track worth dragging, and the value it is showing
   slider: 7.5,
   // the label is a sentence rather than a letter
-  checkbox: 7
+  checkbox: 7,
+  // entries stack vertically and blocks are bordered, so a list always takes
+  // a row of its own
+  list: 100
 }
 
 interface CardBodyProps {
@@ -30,6 +36,9 @@ interface CardBodyProps {
   onCommit: (patch: Record<string, unknown>) => void
 }
 
+// Anything carrying option hints: a field, or one entry of a list.
+type OptionsResolver = (config: Pick<FieldConfig, 'options' | 'optionsFrom'>) => SelectOption[]
+
 function isVisible(condition: Condition | undefined, details: Record<string, unknown>): boolean {
   if (!condition) return true
   return details[condition.field] === condition.equals
@@ -38,9 +47,9 @@ function isVisible(condition: Condition | undefined, details: Record<string, unk
 function renderField(
   config: FieldConfig,
   details: Record<string, unknown>,
-  optionsFor: (config: FieldConfig) => SelectOption[],
+  optionsFor: OptionsResolver,
   onCommit: CardBodyProps['onCommit']
-): React.JSX.Element {
+): React.JSX.Element | null {
   const value = details[config.field]
   // Text-like inputs are remounted whenever the stored value changes, so they
   // always start from what the component holds rather than a stale draft. The
@@ -52,6 +61,8 @@ function renderField(
   const commit = (next: unknown): void => onCommit({ [config.field]: next })
 
   switch (config.input) {
+    // Only a checkbox can bring other fields with it, so it is the one case
+    // the generator handles itself rather than delegating.
     case 'checkbox':
       return (
         <CheckboxField
@@ -67,29 +78,22 @@ function renderField(
           }
         />
       )
-    case 'select':
+    case 'list':
+      // The validator guarantees an item, so this is unreachable; returning
+      // nothing beats asserting a cast that could one day be wrong.
+      if (!config.item) return null
       return (
-        <SelectField
-          key={key}
+        <ListField
+          key={config.field}
           config={config}
-          value={typeof value === 'string' ? value : ''}
-          options={optionsFor(config)}
+          item={config.item}
+          value={Array.isArray(value) ? value : []}
+          optionsFor={optionsFor}
           onCommit={commit}
         />
       )
-    case 'slider':
-      return <SliderField key={key} config={config} value={Number(value ?? 0)} onCommit={commit} />
-    case 'text':
-      return (
-        <TextField
-          key={key}
-          config={config}
-          value={typeof value === 'string' ? value : ''}
-          onCommit={commit}
-        />
-      )
-    case 'number':
-      return <NumberField key={key} config={config} value={Number(value ?? 0)} onCommit={commit} />
+    default:
+      return <span key={key}>{renderScalarField(config, value, optionsFor(config), commit)}</span>
   }
 }
 
@@ -99,14 +103,21 @@ export function CardBody({
   onCommit
 }: CardBodyProps): React.JSX.Element | null {
   const inputKeys = useEditorStore((state) => state.inputKeys)
+  const gameObjects = useEditorStore((state) => state.gameObjects)
+  // Memoised against the objects themselves: deriving this inside the selector
+  // hands the store a new array every render, which it reads as a change.
+  const sceneGroups = useMemo(() => sceneGroupsFrom(gameObjects), [gameObjects])
 
   const { rows } = resolveRows(componentName, details)
   if (rows.length === 0) return null
 
   // Dynamic lists come from the engine rather than the config, so the key
   // mapping is stated once in the backend and never copied into YAML.
-  const optionsFor = (config: FieldConfig): SelectOption[] =>
-    config.optionsFrom === 'inputKeys' ? inputKeys : (config.options ?? [])
+  const optionsFor: OptionsResolver = (config) => {
+    if (config.optionsFrom === 'inputKeys') return inputKeys
+    if (config.optionsFrom === 'groups') return sceneGroups
+    return config.options ?? []
+  }
 
   return (
     <div className="space-y-2 px-2.5 pt-0.5 pb-2.5">

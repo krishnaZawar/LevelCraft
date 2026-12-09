@@ -1,11 +1,16 @@
 // The shape of config/component-cards.yaml, as the generator understands it.
 
-export const INPUT_TYPES = ['number', 'text', 'checkbox', 'select', 'slider'] as const
+export const INPUT_TYPES = ['number', 'text', 'checkbox', 'select', 'slider', 'list'] as const
 export type InputType = (typeof INPUT_TYPES)[number]
 
+// Everything a list entry can be. A list of lists has no sensible UI, and
+// nothing in the engine asks for one.
+export type ScalarInput = Exclude<InputType, 'list'>
+
 // Option lists the config cannot know statically. `inputKeys` is the engine's
-// own key mapping, fetched from the backend, so the config never restates it.
-export const OPTION_SOURCES = ['inputKeys'] as const
+// own key mapping, fetched from the backend; `groups` is the set of groups the
+// current scene actually uses. Neither is ever restated in the config.
+export const OPTION_SOURCES = ['inputKeys', 'groups'] as const
 export type OptionSource = (typeof OPTION_SOURCES)[number]
 
 export interface SelectOption {
@@ -20,11 +25,33 @@ export interface Condition {
   equals: string | number | boolean
 }
 
+// What one entry of a list holds: either a single value, or a block of named
+// fields. Exactly one of `input` and `fields` is set.
+export interface ListItemConfig {
+  label?: string
+  // single-value entries, such as a list of group names
+  input?: ScalarInput
+  options?: SelectOption[]
+  optionsFrom?: OptionSource
+  min?: number
+  max?: number
+  step?: number
+  // block entries, such as a damage rule per group
+  fields?: FieldConfig[]
+}
+
 export interface FieldConfig {
   field: string
   label: string
   input: InputType
   help?: string
+  // What a freshly added list entry starts as. Components validate their data,
+  // so an entry has to be acceptable the moment it is added: OnCollisionDamage
+  // rejects a damage of zero, and an entry nobody can save is not an entry.
+  default?: string | number | boolean
+  // list
+  item?: ListItemConfig
+  addLabel?: string
   // number and slider
   min?: number
   max?: number

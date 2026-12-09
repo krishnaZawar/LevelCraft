@@ -84,6 +84,7 @@ a row only to sort by that name makes `Row 10` sort before `Row 2`.
 | `text` | a string | — |
 | `checkbox` | a boolean | `enables` |
 | `select` | a string | `options` or `optionsFrom` (**one required**) |
+| `list` | a list of values, or of blocks | `item` (**required**), `addLabel` |
 
 **`number`** commits on blur and on Enter, reverts on Escape, and clamps to
 `min`/`max` rather than rejecting — so a typed-in `900` becomes `255` instead
@@ -112,9 +113,56 @@ per value it passes through.
 - { field: leftKey, label: Left, input: select, optionsFrom: inputKeys }
 ```
 
-`optionsFrom` is how a list stays out of this file. `inputKeys` is the engine's
-key mapping, fetched from the backend, so adding a key to the engine does not
-mean editing this config. It is currently the only source.
+`optionsFrom` is how a list stays out of this file. The sources are:
+
+| Source | What it offers |
+| --- | --- |
+| `inputKeys` | the engine's key mapping, fetched from the backend |
+| `groups` | the groups the current scene actually uses |
+
+Adding a key to the engine, or a group to the scene, needs no edit here.
+
+## `list` — repeatable fields
+
+Some components hold a list rather than a value: the groups an object destroys,
+or a damage rule per group. `item` describes what one entry holds, and the
+generator draws the add and remove controls around it.
+
+An entry is **either** a single value:
+
+```yaml
+- field: groups
+  label: Groups destroyed
+  input: list
+  addLabel: Add group
+  item: { input: select, optionsFrom: groups, label: Group }
+```
+
+**or** a block of named fields, added and removed together:
+
+```yaml
+- field: configs
+  label: Damage rules
+  input: list
+  addLabel: Add rule
+  item:
+    fields:
+      - { field: groupName, label: Group, input: select, optionsFrom: groups }
+      - { field: damage, label: Damage, input: number, min: 1, default: 1 }
+      - { field: coolDownMs, label: Cooldown (ms), input: number, min: 1, default: 500 }
+```
+
+Exactly one of `input` and `fields` is set, and a list cannot contain another
+list.
+
+### `default` — what a new entry starts as
+
+Components validate their own data, so an entry has to be acceptable the moment
+it is added. `OnCollisionDamage` rejects a damage of zero, so a rule that
+started at zero could never be saved and the add button would appear broken.
+
+`default` is what a field holds in a freshly added entry. Without one a number
+starts at its `min`, a checkbox at `false`, and anything else empty.
 
 ## Conditions
 
@@ -172,6 +220,10 @@ with three mistakes takes one fix round. Any of these refuses to load:
 - an unknown `optionsFrom`
 - `visibleIf` naming a field the card never shows
 - `enables` on something that is not a checkbox, or naming a field the card never shows
+- a `list` with no `item`, or an `item` that sets both `input` and `fields`, or neither
+- a `list` nested inside another list
+- the same field twice inside one entry
+- `item` on a field that is not a list
 
 A field the component carries but the config never mentions is **not** an
 error. It is appended in its own row with a widget chosen from its type, so
