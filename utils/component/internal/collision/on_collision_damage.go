@@ -24,7 +24,7 @@ type DamageConfig struct {
 	Damage     int    `json:"damage"`     // damage amount
 	CoolDownMs int    `json:"coolDownMs"` // cooldown time in milliseconds for next attack attempt
 
-	LastAttackTime time.Time
+	LastAttackTime time.Time `json:"-"`
 }
 
 // validates the config object
