@@ -111,10 +111,17 @@ https://github.com/user-attachments/assets/31e23961-a01e-4204-ac6a-3cc71c3a8d2e
 
 Whether you're getting started with LevelCraft or looking to understand how it works, the following resources can help.
 
-- **User Guide** — Currently under development and not yet available. It will cover the editor, project management, gameobjects, and components.
-- **[Architecture Documentation](./docs/)** — Explore the architecture, system design, and technical decisions behind LevelCraft.
+- **[User Guide](./user-guide/)**: Build a game in LevelCraft, covering the editor, projects, gameobjects, and every component.
+- **[Architecture Documentation](./docs/)**: Explore the architecture, system design, and technical decisions behind LevelCraft.
 
-> **Note:** The User Guide is actively being developed and will be published as the project progresses. In the meantime, you can explore the architecture documentation to learn more about LevelCraft.
+| Guide | What it covers |
+| --- | --- |
+| [The editor](./user-guide/editor.md) | The panels, the canvas, and how to run your game |
+| [Projects](./user-guide/projects.md) | Creating a project, what is inside one, and how to look after it |
+| [Gameobjects](./user-guide/gameobjects.md) | What an object is, its lifecycle, and how to compose one |
+| [Components](./user-guide/components.md) | Every component, its attributes, and what it depends on |
+
+> **Note:** The User Guide follows the engine, which is still early. It is kept in step with what is actually implemented rather than what is planned.
 
 ## Project status
 
