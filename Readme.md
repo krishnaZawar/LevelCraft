@@ -111,8 +111,8 @@ https://github.com/user-attachments/assets/31e23961-a01e-4204-ac6a-3cc71c3a8d2e
 
 Whether you're getting started with LevelCraft or looking to understand how it works, the following resources can help.
 
-- **[User Guide](./user-guide/)** — Build a game in LevelCraft: the editor, projects, gameobjects, and every component.
-- **[Architecture Documentation](./docs/)** — Explore the architecture, system design, and technical decisions behind LevelCraft.
+- **[User Guide](./user-guide/)**: Build a game in LevelCraft, covering the editor, projects, gameobjects, and every component.
+- **[Architecture Documentation](./docs/)**: Explore the architecture, system design, and technical decisions behind LevelCraft.
 
 | Guide | What it covers |
 | --- | --- |
