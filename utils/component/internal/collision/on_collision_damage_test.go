@@ -7,6 +7,7 @@ import (
 
 	"github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_GetDamageConfig(t *testing.T) {
@@ -295,4 +296,41 @@ func Test_UnmarshalOnCollisionDamage(t *testing.T) {
 			assert.Equal(t, tt.expectedComp, tt.baseComp)
 		})
 	}
+}
+
+func Test_VerifyLastAttackTimeIsNotPersisted(t *testing.T) {
+	lastAttack := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+
+	config := DamageConfig{
+		GroupName:      "enemies",
+		Damage:         10,
+		CoolDownMs:     500,
+		LastAttackTime: lastAttack,
+	}
+
+	// Test marshaling
+	data, err := json.Marshal(config)
+	require.NoError(t, err)
+
+	var result map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &result))
+
+	assert.Contains(t, result, "groupName")
+	assert.Contains(t, result, "damage")
+	assert.Contains(t, result, "coolDownMs")
+	assert.NotContains(t, result, "LastAttackTime")
+
+	// Test unmarshaling
+	input := []byte(`{
+        "groupName": "players",
+        "damage": 20,
+        "coolDownMs": 1000,
+        "LastAttackTime": "2026-12-09T10:00:00Z"
+    }`)
+
+	var decoded DamageConfig
+	err = json.Unmarshal(input, &decoded)
+	require.NoError(t, err)
+
+	assert.True(t, decoded.LastAttackTime.IsZero())
 }
