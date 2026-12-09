@@ -1,26 +1,16 @@
 # Projects
 
-A project is one game. It is a folder on your machine, which means it is yours
-to copy, back up, rename or put under version control like anything else.
+A project is one game, and it is just a folder. Copy it, back it up, or put it under version control like anything else.
 
 ## Creating one
 
-Start LevelCraft and you land on the project screen.
+LevelCraft opens on the project screen.
 
-- **New Project** names a project and creates it for you
-- **Open Existing** points at a folder you already have
+- **New Project:** name it and go. Created under `~/Documents/LevelCraft/Projects/`.
+- **Open Existing:** point at a folder you already have.
+- **Recent projects** are listed, newest first.
 
-Projects you have opened before are listed, most recent first, so the usual
-path is one click.
-
-New projects are created under your documents folder:
-
-```text
-~/Documents/LevelCraft/Projects/<your project>/
-```
-
-You can keep a project anywhere. Only the ones in that folder are listed for
-you automatically; anything else is opened with **Open Existing**.
+A project can live anywhere. Only the ones in the Projects folder are listed automatically.
 
 ## What is inside
 
@@ -30,11 +20,8 @@ My Game/
 └── scene.json      the game itself
 ```
 
-**`project.json`** is the project's identity: its id, its name, when it was
-created, when it was last opened. The editor maintains it.
-
-**`scene.json`** is your game. Every object, every component, every value you
-set. It is plain JSON, so it diffs and merges like any other source file.
+- **`project.json`:** id, name, created and last opened. The editor maintains it.
+- **`scene.json`:** your game. Every object, component and value.
 
 ```json
 [
@@ -50,41 +37,27 @@ set. It is plain JSON, so it diffs and merges like any other source file.
 ]
 ```
 
-You are not expected to edit this by hand, but nothing stops you, and being
-able to read it is useful when a game is not behaving.
+You never have to read this, but it helps when a game is misbehaving.
 
 ## Saving
 
-**Save** writes the scene to `scene.json`. Nothing else writes it.
+**Save** writes `scene.json`. Nothing else does.
 
-Two things worth knowing:
+- **Running does not save.** A run uses a throwaway copy, so playing cannot overwrite your project.
+- **Closing does not save.** Save first if you want the change kept.
 
-- **Running does not save.** A run uses a throwaway copy, so playing can never
-  overwrite your project. Unsaved changes are still used for the run.
-- **Closing the project does not save.** Save before you close if you want the
-  change kept.
+## Maintenance
 
-## Looking after a project
-
-**Version control works well.** `scene.json` is text and diffs sensibly, so a
-project is worth committing. Each object has a stable id that survives saves,
-so a diff shows what actually changed rather than renumbering everything.
-
-**Copying a project** is copying the folder. Nothing outside it is needed.
-
-**Renaming** is safe: the name shown in the editor comes from `project.json`,
-and the folder name is only a folder name. Renaming the folder will drop it off
-the recent list until you open it again.
-
-**Deleting** is deleting the folder.
+- **Version control:** worth it. `scene.json` is text, and object ids are stable across saves, so a diff shows what actually changed.
+- **Copy:** copy the folder. Nothing outside it is needed.
+- **Rename:** safe. The editor shows the name from `project.json`; the folder name is just a folder name. Renaming it drops the project off the recent list until you open it again.
+- **Delete:** delete the folder.
 
 ## When a project will not open
 
 | What you see | Why |
 | --- | --- |
-| Not in the recent list | The folder moved or was renamed. Use **Open Existing**. |
-| An error on opening | `scene.json` is not valid, or was written by an older version of the engine whose format has since changed. |
+| Missing from recents | The folder moved or was renamed. Use **Open Existing**. |
+| An error on opening | `scene.json` is invalid, or was written by an older engine whose format has since changed. |
 
-The scene format follows the engine, and the engine is still early. A project
-saved by a much older build may no longer load. Keeping projects under version
-control is the cheapest protection while that is still true.
+> The scene format follows the engine, and the engine is still early. A project saved by a much older build may no longer load. Version control is the cheapest protection while that is true.
