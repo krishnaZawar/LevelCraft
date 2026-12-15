@@ -29,6 +29,12 @@ func (apm *ActiveProjectManager) GetActiveProject() projectmanager.Project {
 	return apm.activeProject
 }
 
+func (apm *ActiveProjectManager) CloseActiveProject() {
+	apm.mu.Lock()
+	defer apm.mu.Unlock()
+	apm.activeProject = nil
+}
+
 var activeProjectManager = newActiveProjectManager()
 
 func GetActiveProjectManager() *ActiveProjectManager {

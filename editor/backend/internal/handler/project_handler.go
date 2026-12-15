@@ -59,3 +59,10 @@ func LoadProjectHandler(ctx *fiber.Ctx) error {
 
 	return ctx.Status(http.StatusOK).JSON(resp)
 }
+
+func CloseProjectHandler(ctx *fiber.Ctx) error {
+	project.GetActiveProjectManager().CloseActiveProject()
+	return ctx.Status(http.StatusOK).JSON(fiber.Map{
+		"message": "project closed successfully",
+	})
+}

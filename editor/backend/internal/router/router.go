@@ -19,6 +19,7 @@ func CreateRoutes(app *fiber.App) {
 	project := app.Group("/project")
 	project.Post("/create", handler.CreateProjectHandler)
 	project.Post("/load", handler.LoadProjectHandler)
+	project.Post("/close", handler.CloseProjectHandler)
 
 	game := app.Group("/game")
 	game.Post("/save", handler.HandleSaveGame)
