@@ -5,9 +5,14 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/projectmanager/internal/scene"
 )
 
+// ProjectManager is used to manage the lifecycle of the project from creation -> opening -> deletion
 type ProjectManager interface {
+	// creates a new project at the path with name
 	CreateProject(path string, name string) (project.Project, error)
+	// loads the project from the given path
 	LoadProject(path string) (project.Project, error)
+	// delete the project and all its details, can also be used for cleanup on creation failures
+	DeleteProject(path string) error
 }
 
 type Project = project.Project

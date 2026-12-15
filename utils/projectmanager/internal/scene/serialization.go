@@ -2,6 +2,7 @@ package scene
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/krishnaZawar/LevelCraft/utils/component"
@@ -41,6 +42,9 @@ func BuildGamesceneFromDetails(
 
 // builds gamesceneJSON from the gamescene
 func BuildDetailsFromGamescene(scene *GameScene) ([]byte, error) {
+	if scene == nil {
+		return nil, errors.New("error: nil gamescene passed")
+	}
 	gameobjects := []gameobject.GameobjectDetails{}
 
 	for _, obj := range scene.Gameobjects {

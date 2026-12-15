@@ -319,3 +319,73 @@ func TestFileBasedProjectManager_LoadProject_NonExistentPath(t *testing.T) {
 		t.Fatal("LoadProject() should return a nil handle on failure")
 	}
 }
+
+func TestFileBasedProjectManager_DeleteProject(t *testing.T) {
+	t.Run("success delete", func(t *testing.T) {
+		root := t.TempDir()
+		projectName := "test-project"
+		projectPath := filepath.Join(root, projectName)
+
+		manager := &FileBasedProjectManager{}
+
+		// Create a project to delete.
+		if err := os.Mkdir(projectPath, 0750); err != nil {
+			t.Fatalf("failed to create test project directory: %v", err)
+		}
+
+		if err := os.WriteFile(
+			filepath.Join(projectPath, "project.json"),
+			[]byte("{}"),
+			0600,
+		); err != nil {
+			t.Fatalf("failed to create project file: %v", err)
+		}
+
+		if err := manager.DeleteProject(projectPath); err != nil {
+			t.Fatalf("DeleteProject() error = %v", err)
+		}
+
+		if _, err := os.Stat(projectPath); !os.IsNotExist(err) {
+			t.Fatalf("expected project directory to be deleted, stat error = %v", err)
+		}
+	})
+
+	t.Run("delete non existent path", func(t *testing.T) {
+		root := t.TempDir()
+		projectPath := filepath.Join(root, "non-existent-project")
+
+		manager := &FileBasedProjectManager{}
+
+		if err := manager.DeleteProject(projectPath); err != nil {
+			t.Fatalf("DeleteProject() expected no error for non-existent path, got: %v", err)
+		}
+	})
+
+	t.Run("delete preserves parent directory", func(t *testing.T) {
+		root := t.TempDir()
+		projectPath := filepath.Join(root, "test-project")
+
+		manager := &FileBasedProjectManager{}
+
+		if err := os.Mkdir(projectPath, 0750); err != nil {
+			t.Fatalf("failed to create test project directory: %v", err)
+		}
+
+		if err := manager.DeleteProject(projectPath); err != nil {
+			t.Fatalf("DeleteProject() error = %v", err)
+		}
+
+		if _, err := os.Stat(root); err != nil {
+			t.Fatalf("parent directory should remain untouched: %v", err)
+		}
+
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			t.Fatalf("failed to read parent directory: %v", err)
+		}
+
+		if len(entries) != 0 {
+			t.Fatalf("expected parent directory to be empty, got %d entries", len(entries))
+		}
+	})
+}

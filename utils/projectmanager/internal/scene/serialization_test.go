@@ -8,6 +8,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -76,66 +77,74 @@ func TestBuildGamesceneFromDetails(t *testing.T) {
 }
 
 func TestBuildDetailsFromGamescene(t *testing.T) {
-	tests := []struct {
-		name        string
-		scene       *GameScene
-		wantObjects int
-		wantErr     bool
-	}{
-		{
-			name: "scene with multiple gameobjects",
-			scene: &GameScene{
-				Gameobjects: map[string]*gameobject.Gameobject{
-					"obj1": gameobject.NewGameobjectWithID("obj1", test_compRegistry),
-					"obj2": gameobject.NewGameobjectWithID("obj2", test_compRegistry),
+	t.Run("nil gamescene passed", func(t *testing.T) {
+		data, err := BuildDetailsFromGamescene(nil)
+		require.Error(t, err)
+		assert.Nil(t, data)
+	})
+
+	t.Run("non nil gamescene passed", func(t *testing.T) {
+		tests := []struct {
+			name        string
+			scene       *GameScene
+			wantObjects int
+			wantErr     bool
+		}{
+			{
+				name: "scene with multiple gameobjects",
+				scene: &GameScene{
+					Gameobjects: map[string]*gameobject.Gameobject{
+						"obj1": gameobject.NewGameobjectWithID("obj1", test_compRegistry),
+						"obj2": gameobject.NewGameobjectWithID("obj2", test_compRegistry),
+					},
 				},
+				wantObjects: 2,
 			},
-			wantObjects: 2,
-		},
-		{
-			name: "empty scene",
-			scene: &GameScene{
-				Gameobjects: map[string]*gameobject.Gameobject{},
+			{
+				name: "empty scene",
+				scene: &GameScene{
+					Gameobjects: map[string]*gameobject.Gameobject{},
+				},
+				wantObjects: 0,
 			},
-			wantObjects: 0,
-		},
-	}
+		}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			data, err := BuildDetailsFromGamescene(tt.scene)
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				data, err := BuildDetailsFromGamescene(tt.scene)
 
-			if tt.wantErr {
-				require.Error(t, err)
-			}
-			require.NoError(t, err)
-
-			var details []gameobject.GameobjectDetails
-			if err := json.Unmarshal(data, &details); err != nil {
-				t.Fatalf("failed to unmarshal generated JSON: %v", err)
-			}
-
-			if len(details) != tt.wantObjects {
-				t.Errorf(
-					"expected %d gameobjects, got %d",
-					tt.wantObjects,
-					len(details),
-				)
-			}
-
-			// Verify that all gameobject IDs are preserved.
-			ids := make(map[string]bool)
-			for _, detail := range details {
-				ids[detail.Id] = true
-			}
-
-			for id := range tt.scene.Gameobjects {
-				if !ids[id] {
-					t.Errorf("gameobject ID %q was not preserved", id)
+				if tt.wantErr {
+					require.Error(t, err)
 				}
-			}
-		})
-	}
+				require.NoError(t, err)
+
+				var details []gameobject.GameobjectDetails
+				if err := json.Unmarshal(data, &details); err != nil {
+					t.Fatalf("failed to unmarshal generated JSON: %v", err)
+				}
+
+				if len(details) != tt.wantObjects {
+					t.Errorf(
+						"expected %d gameobjects, got %d",
+						tt.wantObjects,
+						len(details),
+					)
+				}
+
+				// Verify that all gameobject IDs are preserved.
+				ids := make(map[string]bool)
+				for _, detail := range details {
+					ids[detail.Id] = true
+				}
+
+				for id := range tt.scene.Gameobjects {
+					if !ids[id] {
+						t.Errorf("gameobject ID %q was not preserved", id)
+					}
+				}
+			})
+		}
+	})
 }
 
 func TestBuildGamesceneDetailsRoundTrip(t *testing.T) {

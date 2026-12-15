@@ -274,20 +274,3 @@ func TestFileBasedProject_SaveAndLoadGameScene(t *testing.T) {
 		t.Fatalf("scene file does not exist after save: %v", err)
 	}
 }
-
-func TestFileBasedProject_DeleteProject(t *testing.T) {
-	project, root := setupFileBasedProject(t)
-
-	if err := project.InitializeProject("Test Project"); err != nil {
-		t.Fatalf("InitializeProject() error = %v", err)
-	}
-
-	if err := project.DeleteProject(); err != nil {
-		t.Fatalf("DeleteProject() error = %v", err)
-	}
-
-	_, err := os.Stat(root)
-	if !os.IsNotExist(err) {
-		t.Errorf("expected project root to be deleted, stat error = %v", err)
-	}
-}

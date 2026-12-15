@@ -92,10 +92,6 @@ func (fbp *FileBasedProject) InitializeProject(name string) error {
 	return os.WriteFile(projectFilePath, projectData, 0644) // #nosec G306 -- Project files are intentionally group/world-readable to support shared project access.
 }
 
-func (fbp *FileBasedProject) DeleteProject() error {
-	return os.RemoveAll(fbp.projectRoot)
-}
-
 func (fbp *FileBasedProject) ValidateProject() error {
 	projectFilePath := filepath.Join(fbp.projectRoot, projectFile)
 	data, err := os.ReadFile(projectFilePath) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.

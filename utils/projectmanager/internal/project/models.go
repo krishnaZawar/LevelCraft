@@ -36,8 +36,6 @@ type Project interface {
 	SaveGameSceneByParentAndName(parent string, name string, updatedScene *scene.GameScene) error
 	// initializes the project with the base structure and default details
 	InitializeProject(name string) error
-	// delete the project and all its details, can also be used for cleanup on creation failures
-	DeleteProject() error
 	// validates the base project structure and the project metadata details it holds
 	ValidateProject() error
 }

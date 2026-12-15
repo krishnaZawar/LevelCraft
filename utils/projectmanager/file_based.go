@@ -54,7 +54,7 @@ func (fbpm *FileBasedProjectManager) CreateProject(path string, name string) (pr
 	err = projectHandle.InitializeProject(name)
 	if err != nil {
 		// cleanup the unsuccessful project
-		delErr := projectHandle.DeleteProject()
+		delErr := fbpm.DeleteProject(projectPath)
 		if delErr != nil {
 			return nil, fmt.Errorf("creation and cleanup both failed: cleanupErr: %w creationErr: %w", delErr, err)
 		}
@@ -73,6 +73,10 @@ func (fbpm *FileBasedProjectManager) LoadProject(path string) (project.Project, 
 		return nil, err
 	}
 	return projectHandle, nil
+}
+
+func (fbpm *FileBasedProjectManager) DeleteProject(path string) error {
+	return os.RemoveAll(path)
 }
 
 var _ ProjectManager = &FileBasedProjectManager{}
