@@ -8,8 +8,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/entity"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamestatemanager"
-	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/inputmapping"
-	"github.com/krishnaZawar/LevelCraft/utils/component"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 )
 
@@ -48,7 +46,11 @@ func DuplicateGameobject(ctx *fiber.Ctx) error {
 
 	gsm := gamestatemanager.Get()
 
-	source, found := gsm.GetGameobject(gameobjectID)
+	found, source, err := gsm.GetGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gameobject"))
+	}
 	if !found {
 		ls.Error().Msgf("gameobject with id: %s not found", gameobjectID)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("gameobject not found"))
@@ -56,13 +58,18 @@ func DuplicateGameobject(ctx *fiber.Ctx) error {
 
 	// Rebuilt from the source's own details rather than sharing anything with
 	// it, so the copy owns its components and editing one can't affect the other.
-	compRegistry := component.NewComponentRegistry(inputmapping.Get())
-	clone := gameobject.NewGameobject(compRegistry)
+	clone := gameobject.NewGameobject(getCompRegistry())
 	details := source.GetGameobjectDetails()
 	details.Id = clone.GetID()
+
+	state, err := gsm.GetGameState()
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gamestate")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gamestate"))
+	}
 	details.Name = duplicateName(
 		source.GetName(),
-		takenNames(gsm.GetGameState()),
+		takenNames(state),
 	)
 
 	if err := clone.BuildFromDetails(details); err != nil {
@@ -70,7 +77,11 @@ func DuplicateGameobject(ctx *fiber.Ctx) error {
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to duplicate the gameobject"))
 	}
 
-	gsm.AddGameobject(clone)
+	err = gsm.AddGameobject(clone)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to duplicate gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to duplicate gameobject"))
+	}
 
 	resp := entity.DuplicateGameobjectResponse{
 		Success:       true,
@@ -83,16 +94,24 @@ func DuplicateGameobject(ctx *fiber.Ctx) error {
 }
 
 func AddGameobject(ctx *fiber.Ctx) error {
-	compRegistry := component.NewComponentRegistry(inputmapping.Get())
-	gameobject := gameobject.NewGameobject(compRegistry)
+	gameobject := gameobject.NewGameobject(getCompRegistry())
 	gsm := gamestatemanager.Get()
 
+	state, err := gsm.GetGameState()
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gamestate")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gamestate"))
+	}
 	gameobject.SetName(duplicateName(
 		gameobject.GetName(),
-		takenNames(gsm.GetGameState()),
+		takenNames(state),
 	))
 
-	gsm.AddGameobject(gameobject)
+	err = gsm.AddGameobject(gameobject)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to add gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to add gameobject"))
+	}
 
 	resp := entity.CreateGameobjectResponse{
 		Success:       true,
@@ -115,7 +134,11 @@ func UpdateGameobject(ctx *fiber.Ctx) error {
 
 	gsm := gamestatemanager.Get()
 
-	obj, found := gsm.GetGameobject(gameobjectID)
+	found, obj, err := gsm.GetGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gameobject"))
+	}
 	if !found {
 		ls.Error().Msgf("gameobject with id: %s not found", gameobjectID)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("gameobject not found"))
@@ -143,13 +166,21 @@ func DeleteGameobject(ctx *fiber.Ctx) error {
 
 	gsm := gamestatemanager.Get()
 
-	_, found := gsm.GetGameobject(gameobjectID)
+	found, _, err := gsm.GetGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gameobject"))
+	}
 	if !found {
 		ls.Error().Msgf("gameobject with id: %s not found", gameobjectID)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("gameobject not found"))
 	}
 
-	gsm.DeleteGameobject(gameobjectID)
+	err = gsm.DeleteGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to delete gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to delete gameobject"))
+	}
 
 	resp := entity.DeleteGameobjectResponse{
 		Success: true,

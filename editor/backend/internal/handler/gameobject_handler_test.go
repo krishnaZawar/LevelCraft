@@ -15,6 +15,8 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
+	"github.com/stretchr/testify/require"
 )
 
 func newTestApp() *fiber.App {
@@ -23,13 +25,24 @@ func newTestApp() *fiber.App {
 	return app
 }
 
+func loadEmptyScene(t *testing.T) {
+	t.Helper()
+
+	err := gamestatemanager.Get().LoadScene(&projectmanager.GameScene{
+		Gameobjects: map[string]*gameobject.Gameobject{},
+	})
+	require.NoError(t, err)
+}
+
 func seedGameobject(t *testing.T, name string, group string) *gameobject.Gameobject {
 	t.Helper()
+	loadEmptyScene(t)
 	obj := gameobject.NewGameobject(component.NewComponentRegistry(&input.InputMapping{}))
 	obj.SetName(name)
 	obj.SetGroup(group)
-	gamestatemanager.Get().AddGameobject(obj)
-	t.Cleanup(func() { gamestatemanager.Get().DeleteGameobject(obj.GetID()) })
+	err := gamestatemanager.Get().AddGameobject(obj)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = gamestatemanager.Get().DeleteGameobject(obj.GetID()) })
 	return obj
 }
 
@@ -199,7 +212,7 @@ func Test_DuplicateGameobject(t *testing.T) {
 	if parsed.ObjectDetails.Id == "" || parsed.ObjectDetails.Id == source.GetID() {
 		t.Fatalf("clone id = %q, want a new id", parsed.ObjectDetails.Id)
 	}
-	t.Cleanup(func() { gamestatemanager.Get().DeleteGameobject(parsed.ObjectDetails.Id) })
+	t.Cleanup(func() { _ = gamestatemanager.Get().DeleteGameobject(parsed.ObjectDetails.Id) })
 
 	if parsed.ObjectDetails.Name != "Player (1)" {
 		t.Fatalf("clone name = %v, want %q", parsed.ObjectDetails.Name, "Player (1)")
@@ -208,7 +221,8 @@ func Test_DuplicateGameobject(t *testing.T) {
 		t.Fatalf("clone group = %v, want the source's group", parsed.ObjectDetails.Group)
 	}
 
-	clone, found := gamestatemanager.Get().GetGameobject(parsed.ObjectDetails.Id)
+	found, clone, err := gamestatemanager.Get().GetGameobject(parsed.ObjectDetails.Id)
+	require.NoError(t, err)
 	if !found {
 		t.Fatal("the clone was not added to the scene")
 	}
