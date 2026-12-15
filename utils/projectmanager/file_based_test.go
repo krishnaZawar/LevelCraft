@@ -3,10 +3,127 @@ package projectmanager
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/krishnaZawar/LevelCraft/utils/projectmanager/internal/project"
 )
+
+func Test_ValidateProjectName(t *testing.T) {
+	tests := []struct {
+		name        string
+		projectName string
+		wantErr     bool
+	}{
+		// Valid project names
+		{
+			name:        "simple name",
+			projectName: "MyProject",
+		},
+		{
+			name:        "name with numbers",
+			projectName: "Project123",
+		},
+		{
+			name:        "name with hyphens",
+			projectName: "My-Project",
+		},
+		{
+			name:        "name with underscores",
+			projectName: "My_Project",
+		},
+		{
+			name:        "name with dots",
+			projectName: "My.Project",
+		},
+		{
+			name:        "single character name",
+			projectName: "A",
+		},
+		{
+			name:        "maximum length name",
+			projectName: strings.Repeat("a", 255),
+		},
+
+		// Invalid project names
+		{
+			name:        "empty name",
+			projectName: "",
+			wantErr:     true,
+		},
+		{
+			name:        "starts with a number",
+			projectName: "123Project",
+			wantErr:     true,
+		},
+		{
+			name:        "starts with underscore",
+			projectName: "_Project",
+			wantErr:     true,
+		},
+		{
+			name:        "starts with hyphen",
+			projectName: "-Project",
+			wantErr:     true,
+		},
+		{
+			name:        "starts with dot",
+			projectName: ".Project",
+			wantErr:     true,
+		},
+		{
+			name:        "contains whitespace",
+			projectName: "My Project",
+			wantErr:     true,
+		},
+		{
+			name:        "contains special characters",
+			projectName: "My@Project",
+			wantErr:     true,
+		},
+		{
+			name:        "contains path separator",
+			projectName: "My/Project",
+			wantErr:     true,
+		},
+		{
+			name:        "exceeds maximum length",
+			projectName: strings.Repeat("a", 256),
+			wantErr:     true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateProjectName(tt.projectName)
+
+			if (err != nil) != tt.wantErr {
+				t.Errorf("validateProjectName(%q) error = %v, wantErr %v",
+					tt.projectName, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestCreateProject_InvalidName(t *testing.T) {
+	root := t.TempDir()
+
+	manager := NewFileBasedProjectManager(nil)
+
+	_, err := manager.CreateProject(root, "../Invalid")
+	if err == nil {
+		t.Fatal("expected error for invalid project name")
+	}
+
+	entries, readErr := os.ReadDir(root)
+	if readErr != nil {
+		t.Fatalf("failed to read temporary directory: %v", readErr)
+	}
+
+	if len(entries) != 0 {
+		t.Fatalf("expected no project directory to be created, got %d entries", len(entries))
+	}
+}
 
 func TestFileBasedProjectManager_CreateProject(t *testing.T) {
 	root := t.TempDir()
@@ -56,7 +173,7 @@ func TestFileBasedProjectManager_CreateProject_ExistingDirectory(t *testing.T) {
 	projectName := "existing-project"
 	projectPath := filepath.Join(root, projectName)
 
-	if err := os.Mkdir(projectPath, 0755); err != nil {
+	if err := os.Mkdir(projectPath, 0750); err != nil {
 		t.Fatalf("failed to create test directory: %v", err)
 	}
 
@@ -120,7 +237,7 @@ func TestFileBasedProjectManager_LoadProject(t *testing.T) {
 				if err := os.WriteFile(
 					filepath.Join(path, "scene.json"),
 					[]byte("[]"),
-					0644,
+					0600,
 				); err != nil {
 					t.Fatalf("failed to create scene file: %v", err)
 				}
@@ -135,7 +252,7 @@ func TestFileBasedProjectManager_LoadProject(t *testing.T) {
 				if err := os.WriteFile(
 					filepath.Join(path, "project.json"),
 					[]byte("{invalid json}"),
-					0644,
+					0600,
 				); err != nil {
 					t.Fatalf("failed to create project metadata: %v", err)
 				}

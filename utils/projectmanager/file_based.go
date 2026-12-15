@@ -1,12 +1,30 @@
 package projectmanager
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	"github.com/krishnaZawar/LevelCraft/utils/projectmanager/internal/project"
 )
+
+const (
+	validProjectNameRegex = "^[A-Za-z][A-Za-z0-9._-]{0,254}$"
+)
+
+func validateProjectName(name string) error {
+	matched, err := regexp.MatchString(validProjectNameRegex, name)
+	if err != nil {
+		return err
+	}
+	if !matched {
+		return fmt.Errorf("error: projectName does not follow regexp pattern, projectName: %s", name)
+	}
+
+	return nil
+}
 
 // ProjectManager Handle to manage file based desktop projects
 type FileBasedProjectManager struct {
@@ -20,8 +38,11 @@ func NewFileBasedProjectManager(compRegistry *component.ComponentRegistry) *File
 }
 
 func (fbpm *FileBasedProjectManager) CreateProject(path string, name string) (project.Project, error) {
+	if err := validateProjectName(name); err != nil {
+		return nil, err
+	}
 	projectPath := filepath.Join(path, name)
-	err := os.Mkdir(projectPath, 0755)
+	err := os.Mkdir(projectPath, 0750)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +54,10 @@ func (fbpm *FileBasedProjectManager) CreateProject(path string, name string) (pr
 	err = projectHandle.InitializeProject(name)
 	if err != nil {
 		// cleanup the unsuccessful project
-		projectHandle.DeleteProject()
+		delErr := projectHandle.DeleteProject()
+		if delErr != nil {
+			return nil, fmt.Errorf("creation and cleanup both failed: cleanupErr: %w creationErr: %w", delErr, err)
+		}
 		return nil, err
 	}
 

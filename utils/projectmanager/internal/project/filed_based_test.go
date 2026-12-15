@@ -25,7 +25,7 @@ func TestFileBasedProject_InitializeProject(t *testing.T) {
 		t.Fatalf("InitializeProject() error = %v", err)
 	}
 
-	sceneData, err := os.ReadFile(filepath.Join(root, GameFile))
+	sceneData, err := os.ReadFile(filepath.Join(root, GameFile)) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 	if err != nil {
 		t.Fatalf("failed to read scene file: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestFileBasedProject_InitializeProject(t *testing.T) {
 		t.Errorf("scene content = %q, want %q", sceneData, "[]")
 	}
 
-	projectData, err := os.ReadFile(filepath.Join(root, projectFile))
+	projectData, err := os.ReadFile(filepath.Join(root, projectFile)) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 	if err != nil {
 		t.Fatalf("failed to read project file: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestFileBasedProject_ListScenes(t *testing.T) {
 			name: "scene exists",
 			setup: func(t *testing.T, root string) {
 				t.Helper()
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 					t.Fatal(err)
 				}
 			},
@@ -142,7 +142,7 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 			name: "project metadata missing",
 			setup: func(t *testing.T, root string) {
 				t.Helper()
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 					t.Fatal(err)
 				}
 			},
@@ -153,11 +153,11 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 			setup: func(t *testing.T, root string) {
 				t.Helper()
 
-				if err := os.WriteFile(filepath.Join(root, projectFile), []byte("{invalid json"), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, projectFile), []byte("{invalid json"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 					t.Fatal(err)
 				}
 
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 					t.Fatal(err)
 				}
 			},
@@ -179,7 +179,7 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				if err := os.WriteFile(filepath.Join(root, projectFile), data, 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, projectFile), data, 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 					t.Fatal(err)
 				}
 			},
@@ -213,7 +213,7 @@ func TestFileBasedProject_LoadGameSceneByParentAndName(t *testing.T) {
 			name: "load empty scene",
 			setup: func(t *testing.T, root string) {
 				t.Helper()
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 					t.Fatal(err)
 				}
 			},
