@@ -92,6 +92,12 @@ func (gsm *GameStateManager) LoadScene(scene *projectmanager.GameScene) error {
 	return nil
 }
 
+func (gsm *GameStateManager) CloseScene() {
+	gsm.mu.Lock()
+	defer gsm.mu.Unlock()
+	gsm.gamescene = nil
+}
+
 var gsm = NewGameStateManager()
 
 func Get() *GameStateManager {
