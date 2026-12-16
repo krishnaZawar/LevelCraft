@@ -13,6 +13,8 @@ type ProjectManager interface {
 	LoadProject(path string) (project.Project, error)
 	// delete the project and all its details, can also be used for cleanup on creation failures
 	DeleteProject(path string) error
+	// duplicates the project, these would be different in all senses
+	DuplicateProject(path string, name string, proj project.Project) (project.Project, error)
 }
 
 type Project = project.Project

@@ -389,3 +389,122 @@ func TestFileBasedProjectManager_DeleteProject(t *testing.T) {
 		}
 	})
 }
+
+func TestFileBasedProjectManager_DuplicateProject(t *testing.T) {
+	root := t.TempDir()
+	manager := &FileBasedProjectManager{}
+
+	sourceName := "source-project"
+	duplicateName := "duplicated-project"
+
+	// Create the source project.
+	source, err := manager.CreateProject(root, sourceName)
+	if err != nil {
+		t.Fatalf("failed to create source project: %v", err)
+	}
+
+	sourcePath := filepath.Join(root, sourceName)
+	duplicatePath := filepath.Join(root, duplicateName)
+
+	// Duplicate the source project.
+	handle, err := manager.DuplicateProject(root, duplicateName, source)
+	if err != nil {
+		t.Fatalf("DuplicateProject() error = %v", err)
+	}
+
+	if handle == nil {
+		t.Fatal("DuplicateProject() returned a nil project handle")
+	}
+
+	// Verify that the duplicated project directory was created.
+	info, err := os.Stat(duplicatePath)
+	if err != nil {
+		t.Fatalf("duplicated project directory was not created: %v", err)
+	}
+	if !info.IsDir() {
+		t.Fatal("duplicated project path is not a directory")
+	}
+
+	// Verify that the duplicated project contains the expected files.
+	for _, file := range []string{"project.json", "scene.json"} {
+		filePath := filepath.Join(duplicatePath, file)
+		if _, err := os.Stat(filePath); err != nil {
+			t.Errorf("expected file %q to exist in duplicated project: %v", file, err)
+		}
+	}
+
+	// Verify that the returned handle is usable.
+	projectHandle, ok := handle.(*project.FileBasedProject)
+	if !ok {
+		t.Fatal("DuplicateProject() returned an unexpected project implementation")
+	}
+
+	if err := projectHandle.ValidateProject(); err != nil {
+		t.Errorf("duplicated project failed validation: %v", err)
+	}
+
+	// Verify that the source project remains untouched.
+	if _, err := os.Stat(sourcePath); err != nil {
+		t.Fatalf("source project was unexpectedly modified or removed: %v", err)
+	}
+}
+
+func TestFileBasedProjectManager_DuplicateProject_NilProject(t *testing.T) {
+	root := t.TempDir()
+	manager := &FileBasedProjectManager{}
+
+	handle, err := manager.DuplicateProject(root, "duplicated-project", nil)
+	if err == nil {
+		t.Fatal("DuplicateProject() expected an error for a nil project")
+	}
+
+	if handle != nil {
+		t.Fatal("DuplicateProject() should return a nil handle on failure")
+	}
+
+	// Verify that no project directory was created.
+	entries, readErr := os.ReadDir(root)
+	if readErr != nil {
+		t.Fatalf("failed to read temporary directory: %v", readErr)
+	}
+
+	if len(entries) != 0 {
+		t.Fatalf("expected no project directory to be created, got %d entries", len(entries))
+	}
+}
+
+func TestFileBasedProjectManager_DuplicateProject_ExistingDirectory(t *testing.T) {
+	root := t.TempDir()
+	manager := &FileBasedProjectManager{}
+
+	// Create the source project.
+	source, err := manager.CreateProject(root, "source-project")
+	if err != nil {
+		t.Fatalf("failed to create source project: %v", err)
+	}
+
+	// Create an existing destination directory.
+	destinationPath := filepath.Join(root, "existing-project")
+	if err := os.Mkdir(destinationPath, 0750); err != nil {
+		t.Fatalf("failed to create destination directory: %v", err)
+	}
+
+	handle, err := manager.DuplicateProject(root, "existing-project", source)
+	if err == nil {
+		t.Fatal("DuplicateProject() expected an error for an existing destination")
+	}
+
+	if handle != nil {
+		t.Fatal("DuplicateProject() should return a nil handle on failure")
+	}
+
+	// Verify that the existing destination directory remains untouched.
+	info, statErr := os.Stat(destinationPath)
+	if statErr != nil {
+		t.Fatalf("existing destination directory was unexpectedly removed: %v", statErr)
+	}
+
+	if !info.IsDir() {
+		t.Fatal("existing destination path is no longer a directory")
+	}
+}
