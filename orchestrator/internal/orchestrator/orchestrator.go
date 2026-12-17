@@ -124,15 +124,15 @@ func (o *Orchestrator) start() error {
 	return nil
 }
 
-// RunGame starts the builder processes for the scene at scenePath
+// RunGame starts the builder processes for the scene at projectPath
 // One game at a time: a second request is rejected, not silently swapped in
-func (o *Orchestrator) RunGame(scenePath string) error {
+func (o *Orchestrator) RunGame(projectPath string) error {
 	if o.IsGameRunning() {
 		return ErrGameAlreadyRunning
 	}
 
 	if err := o.runProcess(func() (*entity.Process, error) {
-		return executor.StartBuilderBackend(scenePath)
+		return executor.StartBuilderBackend(projectPath)
 	}); err != nil {
 		o.StopGame()
 		return err
@@ -152,7 +152,7 @@ func (o *Orchestrator) RunGame(scenePath string) error {
 		return err
 	}
 
-	ls.Info().Msgf("game run started for scene %s", scenePath)
+	ls.Info().Msgf("game run started for project %s", projectPath)
 	return nil
 }
 

@@ -1,11 +1,8 @@
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -13,6 +10,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/handler"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/inputmanager"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/project"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/router"
 )
 
@@ -20,7 +18,7 @@ func main() {
 	app := fiber.New()
 
 	port := flag.Int("port", 3000, "the value of the port on which the service starts")
-	fileName := flag.String("file-name", "", "name of the game file (should be json)")
+	projectPath := flag.String("project-path", "", "path of the project folder in the store")
 
 	flag.Parse()
 
@@ -39,14 +37,14 @@ func main() {
 		panic(err)
 	}
 
-	err = verifyFilename(*fileName)
+	err = project.LoadProject(*projectPath)
 	if err != nil {
-		panic(err)
+		panic(fmt.Sprintf("failed to load project due to %+v", err))
 	}
 
-	err = initGameScene(*fileName)
+	err = handler.InitializeGameLoop(gamestatemanager.Get())
 	if err != nil {
-		panic(fmt.Sprintf("failed to load game scene due to %+v", err))
+		panic(fmt.Sprintf("failed to initialize the game loop, %+v", err))
 	}
 
 	router.CreateRoutes(app)
@@ -57,32 +55,4 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-}
-
-// reads the CLI args passed and enforces whether the file was passed and was it a json
-// program panics on failure
-func verifyFilename(fileName string) error {
-	if fileName == "" {
-		return errors.New("game file should be provided to run the game")
-	}
-
-	if filepath.Ext(fileName) != ".json" {
-		return errors.New("game file provided should be json")
-	}
-	return nil
-}
-
-// reads the file and initializes the game scene
-// program panics on failure
-func initGameScene(filepath string) error {
-	sceneData, err := os.ReadFile(filepath) //nolint:gosec // filepath is user-controlled and required to load the scene but enough validation exists for safety
-	if err != nil {
-		return err
-	}
-
-	if err := gamestatemanager.Get().BuildFromDetails(sceneData); err != nil {
-		return err
-	}
-
-	return nil
 }

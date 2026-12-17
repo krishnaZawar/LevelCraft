@@ -10,9 +10,20 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func newGamestateManagerWithScene(t *testing.T) *gamestatemanager.GameStateManager {
+	gamescene := &projectmanager.GameScene{
+		Gameobjects: map[string]*gameobject.Gameobject{},
+	}
+	manager := gamestatemanager.NewGameStateManager()
+	err := manager.LoadScene(gamescene)
+	require.NoError(t, err)
+	return manager
+}
 
 type mockEvent struct {
 	mockGetEventName func() string
@@ -512,7 +523,7 @@ func Test_CollisionResolution(t *testing.T) {
 
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				gsm := gamestatemanager.NewGameStateManager()
+				gsm := newGamestateManagerWithScene(t)
 				collisionSystem := NewCollisionSystem(gsm)
 
 				primaryObj := gameobject.NewGameobjectWithID(primaryObjID, compRegistry)
@@ -523,8 +534,8 @@ func Test_CollisionResolution(t *testing.T) {
 				_ = secondaryObj.AddComponent(tt.initialSecondaryTransform)
 				_ = secondaryObj.AddComponent(tt.secondaryCollider)
 
-				gsm.AddGameobject(primaryObj)
-				gsm.AddGameobject(secondaryObj)
+				_ = gsm.AddGameobject(primaryObj)
+				_ = gsm.AddGameobject(secondaryObj)
 
 				collisionEvt := &event.CollisionOccuredEvent{
 					Obj1_ID: primaryObjID,
@@ -548,7 +559,7 @@ func Test_CollisionResolution(t *testing.T) {
 	})
 
 	t.Run("primary object does not exist", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		secondaryObj := gameobject.NewGameobjectWithID(secondaryObjID, compRegistry)
 
@@ -557,7 +568,7 @@ func Test_CollisionResolution(t *testing.T) {
 		err = secondaryObj.AddComponent(component.NewCollider(false))
 		require.NoError(t, err)
 
-		gsm.AddGameobject(secondaryObj)
+		_ = gsm.AddGameobject(secondaryObj)
 
 		collisionSystem := NewCollisionSystem(gsm)
 
@@ -575,7 +586,7 @@ func Test_CollisionResolution(t *testing.T) {
 	})
 
 	t.Run("secondary object does not exist", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		primaryObj := gameobject.NewGameobjectWithID(primaryObjID, compRegistry)
 
@@ -584,7 +595,7 @@ func Test_CollisionResolution(t *testing.T) {
 		err = primaryObj.AddComponent(component.NewCollider(false))
 		require.NoError(t, err)
 
-		gsm.AddGameobject(primaryObj)
+		_ = gsm.AddGameobject(primaryObj)
 
 		collisionSystem := NewCollisionSystem(gsm)
 

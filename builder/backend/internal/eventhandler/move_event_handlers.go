@@ -35,7 +35,14 @@ func (meh *MoveEventHandler) Handle(evt models.Event, dt float64) ([]models.Even
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_moveEventHandler)
 	}
 
-	obj, ok := meh.gsm.GetGameobject(moveEvt.GameobjectID)
+	ok, obj, err := meh.gsm.GetGameobject(moveEvt.GameobjectID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(moveEvt.GameobjectID).AtSource(eventHandler_moveEventHandler)
+	}
 	if !ok {
 		err := base.NewErrGameobjectNotFound(moveEvt.GameobjectID)
 		return nil, diagnostic.NewDiagnostic(

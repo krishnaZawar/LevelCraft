@@ -1,94 +1,101 @@
 package gamestatemanager
 
 import (
-	"encoding/json"
+	"errors"
 	"sync"
 
-	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/inputmapping"
-	"github.com/krishnaZawar/LevelCraft/utils/component"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 )
+
+var ErrNoGamesceneLoaded = errors.New("error: No gamescene loaded in the editor")
 
 // GameStateManager is a thread safe manager
 // used to hold and update the state of the game
 type GameStateManager struct {
-	mu sync.RWMutex
-	// gameobject.id -> gameobject mapping
-	gameobjects map[string]*gameobject.Gameobject
+	mu        sync.RWMutex
+	gamescene *projectmanager.GameScene
 }
 
 func NewGameStateManager() *GameStateManager {
 	return &GameStateManager{
-		gameobjects: map[string]*gameobject.Gameobject{},
+		gamescene: nil,
 	}
 }
 
 // Adds a new gameobject to the scene
-func (gsm *GameStateManager) AddGameobject(obj *gameobject.Gameobject) {
+func (gsm *GameStateManager) AddGameobject(obj *gameobject.Gameobject) error {
 	gsm.mu.Lock()
 	defer gsm.mu.Unlock()
-	gsm.gameobjects[obj.GetID()] = obj
+	if gsm.gamescene == nil {
+		return ErrNoGamesceneLoaded
+	}
+	gsm.gamescene.Gameobjects[obj.GetID()] = obj
+	return nil
 }
 
 // Deletes a gameobject from the scene
-func (gsm *GameStateManager) DeleteGameobject(id string) {
+func (gsm *GameStateManager) DeleteGameobject(id string) error {
 	gsm.mu.Lock()
 	defer gsm.mu.Unlock()
-	delete(gsm.gameobjects, id)
+	if gsm.gamescene == nil {
+		return ErrNoGamesceneLoaded
+	}
+	delete(gsm.gamescene.Gameobjects, id)
+	return nil
 }
 
 // fetches a gameobject from the scene
-func (gsm *GameStateManager) GetGameobject(id string) (*gameobject.Gameobject, bool) {
+func (gsm *GameStateManager) GetGameobject(id string) (bool, *gameobject.Gameobject, error) {
 	gsm.mu.RLock()
 	defer gsm.mu.RUnlock()
-	obj, ok := gsm.gameobjects[id]
-	return obj, ok
+	if gsm.gamescene == nil {
+		return false, nil, ErrNoGamesceneLoaded
+	}
+	obj, ok := gsm.gamescene.Gameobjects[id]
+	return ok, obj, nil
 }
 
 // returns the entire gamestate of the scene
-func (gsm *GameStateManager) GetGameState() []gameobject.GameobjectDetails {
+func (gsm *GameStateManager) GetGameState() ([]gameobject.GameobjectDetails, error) {
 	gsm.mu.RLock()
 	defer gsm.mu.RUnlock()
+	if gsm.gamescene == nil {
+		return nil, ErrNoGamesceneLoaded
+	}
 	state := []gameobject.GameobjectDetails{}
 
-	for _, obj := range gsm.gameobjects {
+	for _, obj := range gsm.gamescene.Gameobjects {
 		state = append(state, obj.GetGameobjectDetails())
 	}
 
-	return state
+	return state, nil
 }
 
-// Clears the current scene entirely
-//
-// Used before loading a new scene so gameobjects from a previously
-// loaded project don't linger alongside the newly loaded ones
-func (gsm *GameStateManager) reset() {
+func (gsm *GameStateManager) GetGamescene() (projectmanager.GameScene, error) {
+	gsm.mu.RLock()
+	defer gsm.mu.RUnlock()
+	if gsm.gamescene == nil {
+		return projectmanager.GameScene{}, ErrNoGamesceneLoaded
+	}
+	return *gsm.gamescene, nil
+}
+
+// Loads the scene for editor updates
+func (gsm *GameStateManager) LoadScene(scene *projectmanager.GameScene) error {
 	gsm.mu.Lock()
 	defer gsm.mu.Unlock()
-	gsm.gameobjects = map[string]*gameobject.Gameobject{}
+	if scene == nil {
+		return errors.New("error: Nil gamescene passed")
+	}
+	gsm.gamescene = scene
+	return nil
 }
 
-// Builds the game scene from the details passed
-//
-// Resets the current scene first, so this replaces rather than merges
-// with whatever was previously loaded
-func (gsm *GameStateManager) BuildFromDetails(data []byte) error {
-	gsm.reset()
-	var scene []gameobject.GameobjectDetails
-	err := json.Unmarshal(data, &scene)
-	if err != nil {
-		return err
-	}
-	compRegistry := component.NewComponentRegistry(inputmapping.Get())
-	for _, objData := range scene {
-		obj := gameobject.NewGameobjectWithID(objData.Id, compRegistry)
-		err := obj.BuildFromDetails(objData)
-		if err != nil {
-			return err
-		}
-		gsm.AddGameobject(obj)
-	}
-	return nil
+func (gsm *GameStateManager) CloseScene() {
+	gsm.mu.Lock()
+	defer gsm.mu.Unlock()
+	gsm.gamescene = nil
 }
 
 var gsm = NewGameStateManager()

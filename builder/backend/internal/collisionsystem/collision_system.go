@@ -152,7 +152,14 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) ([]models.Event, 
 	}
 
 	// fetch gameobjects
-	primary, ok := cs.gsm.GetGameobject(collidedEvt.Obj1_ID)
+	ok, primary, err := cs.gsm.GetGameobject(collidedEvt.Obj1_ID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collidedEvt.Obj1_ID).AtSource(eventHandler_CollisionHandler)
+	}
 	if !ok {
 		err := base.NewErrGameobjectNotFound(collidedEvt.Obj1_ID)
 		return nil, diagnostic.NewDiagnostic(
@@ -161,7 +168,14 @@ func (cs *CollisionSystem) Handle(evt models.Event, _ float64) ([]models.Event, 
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).
 			ForGameobject(collidedEvt.Obj1_ID).AtSource(eventHandler_CollisionHandler)
 	}
-	secondary, ok := cs.gsm.GetGameobject(collidedEvt.Obj2_ID)
+	ok, secondary, err := cs.gsm.GetGameobject(collidedEvt.Obj2_ID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collidedEvt.Obj2_ID).AtSource(eventHandler_CollisionHandler)
+	}
 	if !ok {
 		err := base.NewErrGameobjectNotFound(collidedEvt.Obj2_ID)
 		return nil, diagnostic.NewDiagnostic(

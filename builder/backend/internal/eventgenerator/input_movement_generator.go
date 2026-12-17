@@ -45,7 +45,15 @@ func (imeg *InputMovementEventGenerator) GenerateEvents(ctx EventGeneratorCtx) (
 			AtSource(eventGenerator_InputMovementEventGenerator)
 	}
 
-	_, ok = imeg.gsm.GetGameobject(ctx.GameobjectID)
+	ok, _, err := imeg.gsm.GetGameobject(ctx.GameobjectID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(ctx.GameobjectID).AtSource(eventGenerator_InputMovementEventGenerator)
+
+	}
 	if !ok {
 		err := base.NewErrGameobjectNotFound(ctx.GameobjectID)
 		return nil, diagnostic.NewDiagnostic(

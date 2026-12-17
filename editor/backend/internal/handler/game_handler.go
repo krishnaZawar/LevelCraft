@@ -1,46 +1,46 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
+	"reflect"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/entity"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/logger"
-	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
+	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/project"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 )
 
 var ls = logger.Get()
 
 func GetGameState(ctx *fiber.Ctx) error {
 	gsm := gamestatemanager.Get()
-
+	state, err := gsm.GetGameState()
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gamestate")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gamestate"))
+	}
 	resp := entity.GetGameStateResponse{
 		Success:   true,
-		GameState: gsm.GetGameState(),
+		GameState: state,
 	}
 
 	return ctx.Status(http.StatusOK).JSON(resp)
 }
 
 func HandleSaveGame(ctx *fiber.Ctx) error {
-	var req entity.SaveGameRequest
-
-	err := ctx.BodyParser(&req)
+	activeProject := project.GetActiveProjectManager().GetActiveProject()
+	if activeProject == nil || reflect.ValueOf(activeProject).IsNil() {
+		ls.Error().Msg("no project loaded for save")
+		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("no project loaded for save"))
+	}
+	scene, err := gamestatemanager.Get().GetGamescene()
 	if err != nil {
-		ls.ErrorWith(err).Msg("Failed to parse request body")
-		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("failed to parse body"))
+		ls.ErrorWith(err).Msg("no gamescene loaded for save")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("no gamescene loaded for save"))
 	}
-	// Enforce .json extension
-	if filepath.Ext(req.Filepath) != ".json" {
-		ls.Error().Msg("The filepath does not point to json file")
-		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("game state can only be stored in json files"))
-	}
-
-	err = saveGame(gamestatemanager.Get(), req.Filepath)
+	err = activeProject.SaveGameSceneByParentAndName("", projectmanager.GameFile, &scene)
 	if err != nil {
 		ls.ErrorWith(err).Msg("Failed to save game")
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("internal server error"))
@@ -51,42 +51,29 @@ func HandleSaveGame(ctx *fiber.Ctx) error {
 		Message: "game state saved successfully",
 	}
 
-	ls.Info().Msgf("game state saved successfully to file: %s", req.Filepath)
-
 	return ctx.Status(http.StatusOK).JSON(resp)
 }
 
-func saveGame(gsm *gamestatemanager.GameStateManager, filepath string) error {
-	data := gsm.GetGameState()
-
-	// Convert data to JSON
-	jsonData, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-
-	err = os.WriteFile(filepath, jsonData, 0644) //nolint:gosec // 0644 is intentional; file must be readable by other users
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 func HandleLoadGame(ctx *fiber.Ctx) error {
-	var req entity.LoadGameRequest
-
-	err := ctx.BodyParser(&req)
+	activeProject := project.GetActiveProjectManager().GetActiveProject()
+	if activeProject == nil || reflect.ValueOf(activeProject).IsNil() {
+		ls.Error().Msg("no project loaded for scene loading")
+		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("no project loaded for scene loading"))
+	}
+	scene, err := activeProject.LoadGameSceneByParentAndName("", projectmanager.GameFile)
 	if err != nil {
-		ls.ErrorWith(err).Msg("Failed to parse request body")
-		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("failed to parse body"))
-	}
-	// Enforce .json extension
-	if filepath.Ext(req.Filepath) != ".json" {
-		ls.Error().Msg("The filepath does not point to json file")
-		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("game state can only be loaded from json files"))
+		ls.ErrorWith(err).Msg("failed to load game")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to load game"))
 	}
 
-	gameState, err := loadGame(gamestatemanager.Get(), req.Filepath)
+	gsm := gamestatemanager.Get()
+	err = gsm.LoadScene(scene)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to load game")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to load game"))
+	}
+
+	gamestate, err := gsm.GetGameState()
 	if err != nil {
 		ls.ErrorWith(err).Msg("Failed to load game")
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("internal server error"))
@@ -94,23 +81,8 @@ func HandleLoadGame(ctx *fiber.Ctx) error {
 
 	resp := entity.LoadGameResponse{
 		Success:   true,
-		GameState: gameState,
+		GameState: gamestate,
 	}
-
-	ls.Info().Msgf("game state loaded successfully from file: %s", req.Filepath)
 
 	return ctx.Status(http.StatusOK).JSON(resp)
-}
-
-func loadGame(gsm *gamestatemanager.GameStateManager, filepath string) ([]gameobject.GameobjectDetails, error) {
-	fileData, err := os.ReadFile(filepath) //nolint:gosec // filepath is user-controlled and required to load the scene but enough validation exists for safety
-	if err != nil {
-		return nil, err
-	}
-
-	if err := gsm.BuildFromDetails(fileData); err != nil {
-		return nil, err
-	}
-
-	return gsm.GetGameState(), nil
 }

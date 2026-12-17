@@ -45,7 +45,15 @@ func (ofs *ObjectFollowSimulator) Simulate(ctx SimulatorCtx) ([]models.Event, *d
 			AtSource(simulationHandler_ObjectFollowSimulator)
 	}
 
-	followerObj, ok := ofs.gsm.GetGameobject(ctx.GameobjectID)
+	ok, followerObj, err := ofs.gsm.GetGameobject(ctx.GameobjectID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(ctx.GameobjectID).
+			AtSource(simulationHandler_ObjectFollowSimulator)
+	}
 	if !ok {
 		err := base.NewErrGameobjectNotFound(ctx.GameobjectID)
 		return nil, diagnostic.NewDiagnostic(
@@ -57,7 +65,15 @@ func (ofs *ObjectFollowSimulator) Simulate(ctx SimulatorCtx) ([]models.Event, *d
 	}
 
 	// verify target exists
-	targetObj, ok := ofs.gsm.GetGameobject(objectFollowComp.GetObjectID())
+	ok, targetObj, err := ofs.gsm.GetGameobject(objectFollowComp.GetObjectID())
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(objectFollowComp.GetObjectID()).
+			AtSource(simulationHandler_ObjectFollowSimulator)
+	}
 	if !ok {
 		// return error as nil, because if the targetObj is not found, that is not an error
 		// Consider 2 cases:

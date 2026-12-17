@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import { type ProjectSummary } from '../../../shared/project'
 import { isBackendReachable, loadGame } from '../api/gameApi'
+import {
+  closeProject as apiCloseProject,
+  createProject as apiCreateProject,
+  isValidProjectName,
+  loadProject as apiLoadProject
+} from '../api/projectApi'
 
 interface ProjectStoreState {
   activeProject: ProjectSummary | null
@@ -20,8 +26,23 @@ interface ProjectStoreState {
   createProject: (name: string) => Promise<boolean>
   openProject: (project: ProjectSummary) => Promise<boolean>
   openProjectFromPath: (path: string) => Promise<boolean>
-  closeProject: () => void
+  closeProject: () => Promise<void>
   setNewProjectDialogOpen: (open: boolean) => void
+}
+
+// ponytail: avoid node:path in the renderer; getRoot is already OS-native.
+function joinPath(root: string, name: string): string {
+  const sep = root.includes('\\') ? '\\' : '/'
+  return `${root.replace(/[/\\]$/, '')}${sep}${name}`
+}
+
+async function closeBackendProjectIfOpen(): Promise<void> {
+  if (!useProjectStore.getState().activeProject) return
+  try {
+    await apiCloseProject()
+  } catch {
+    // Best effort: a failed close shouldn't block opening another project.
+  }
 }
 
 export const useProjectStore = create<ProjectStoreState>((set, get) => ({
@@ -49,26 +70,38 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   createProject: async (name) => {
-    set({ isLoading: true, error: null })
-    const result = await window.api.project.create(name)
-    if (!result.ok) {
-      set({ error: result.message, isLoading: false })
+    const trimmed = name.trim()
+    if (!isValidProjectName(trimmed)) {
+      set({
+        error:
+          'Name must start with a letter and use only letters, numbers, dots, underscores, or hyphens.',
+        isLoading: false
+      })
       return false
     }
+
+    set({ isLoading: true, error: null })
+    await closeBackendProjectIfOpen()
+
     try {
-      await loadGame(result.project.scenePath)
+      const root = await window.api.project.getRoot()
+      await apiCreateProject(root, trimmed)
+      // Manifest was written by the backend; main reads it for the UI summary.
+      const result = await window.api.project.openFromPath(joinPath(root, trimmed))
+      if (!result.ok) {
+        await get().refreshProjects()
+        set({ error: result.message, isLoading: false })
+        return false
+      }
+      await loadGame()
+      set({ activeProject: result.project, isLoading: false })
+      return true
     } catch (err) {
-      // The project folder now genuinely exists on disk even though we
-      // couldn't load it as the active session — refresh the list so the
-      // user can open it (retrying "Create" with this name would
-      // otherwise dead-end on "already exists").
       await get().refreshProjects()
       await get().checkBackend()
       set({ error: (err as Error).message, isLoading: false })
       return false
     }
-    set({ activeProject: result.project, isLoading: false })
-    return true
   },
 
   openProject: async (project) => {
@@ -77,13 +110,16 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
 
   openProjectFromPath: async (path) => {
     set({ isLoading: true, error: null })
+    await closeBackendProjectIfOpen()
+
     const result = await window.api.project.openFromPath(path)
     if (!result.ok) {
       set({ error: result.message, isLoading: false })
       return false
     }
     try {
-      await loadGame(result.project.scenePath)
+      await apiLoadProject(result.project.path)
+      await loadGame()
     } catch (err) {
       await get().checkBackend()
       set({ error: (err as Error).message, isLoading: false })
@@ -93,7 +129,15 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     return true
   },
 
-  closeProject: () => set({ activeProject: null, error: null }),
+  closeProject: async () => {
+    try {
+      await apiCloseProject()
+    } catch (err) {
+      set({ error: (err as Error).message })
+      // Still clear local state so the user isn't stuck in a half-closed UI.
+    }
+    set({ activeProject: null, error: null })
+  },
 
   setNewProjectDialogOpen: (open) => set({ isNewProjectDialogOpen: open })
 }))

@@ -4,7 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerGameIpcHandlers, registerProjectIpcHandlers } from './ipc'
 import { registerMenuIpcHandlers, setApplicationMenu } from './menu'
-import { clearTempScene } from './project'
+import { clearTempProject } from './project'
 import { startPingServer, stopPingServer } from './ping'
 
 // Overrides the macOS menu bar name in dev mode (unpackaged builds
@@ -144,7 +144,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   // Best effort: quitting mid-run would otherwise leave one behind in temp.
-  void clearTempScene()
+  void clearTempProject()
   stopPingServer()
 })
 

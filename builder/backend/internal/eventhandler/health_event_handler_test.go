@@ -35,7 +35,7 @@ func Test_DamageEventHandler(t *testing.T) {
 	})
 
 	t.Run("gameobject does not exist", func(t *testing.T) {
-		handler := NewDamageEventHandler(&gamestatemanager.GameStateManager{})
+		handler := NewDamageEventHandler(newGamestateManagerWithScene(t))
 
 		objID := "1234"
 		evt := &event.DamageEvent{
@@ -50,10 +50,10 @@ func Test_DamageEventHandler(t *testing.T) {
 	})
 
 	t.Run("health component on gameobject does not exist", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		obj := gameobject.NewGameobject(compRegistry)
-		gsm.AddGameobject(obj)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewDamageEventHandler(gsm)
 
@@ -75,7 +75,7 @@ func Test_DamageEventHandler(t *testing.T) {
 	})
 
 	t.Run("damage gameobject but health not exhausted", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		obj := gameobject.NewGameobject(compRegistry)
 
@@ -84,7 +84,7 @@ func Test_DamageEventHandler(t *testing.T) {
 		err := obj.AddComponent(healthComp)
 		require.NoError(t, err)
 
-		gsm.AddGameobject(obj)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewDamageEventHandler(gsm)
 
@@ -104,7 +104,7 @@ func Test_DamageEventHandler(t *testing.T) {
 	})
 
 	t.Run("damage gameobject but health exhausted", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		obj := gameobject.NewGameobject(compRegistry)
 
@@ -113,7 +113,7 @@ func Test_DamageEventHandler(t *testing.T) {
 		err := obj.AddComponent(healthComp)
 		require.NoError(t, err)
 
-		gsm.AddGameobject(obj)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewDamageEventHandler(gsm)
 

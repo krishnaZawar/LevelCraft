@@ -21,20 +21,24 @@ func AddComponent(ctx *fiber.Ctx) error {
 	componentName := ctx.Params("componentName")
 
 	gsm := gamestatemanager.Get()
-	obj, found := gsm.GetGameobject(gameobjectID)
+	found, obj, err := gsm.GetGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gameobject"))
+	}
 	if !found {
 		ls.Error().Msgf("gameobject with id: %s not found", gameobjectID)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("gameobject not found"))
 	}
 
-	factory, found := component.NewComponentRegistry(inputmapping.Get()).GetComponent(componentName)
+	factory, found := getCompRegistry().GetComponent(componentName)
 	if !found {
 		ls.Error().Msgf("component with name: %s does not exist", componentName)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("component not found"))
 	}
 	comp := factory()
 
-	err := obj.AddComponent(comp)
+	err = obj.AddComponent(comp)
 	if err != nil {
 		ls.ErrorWith(err).Msgf("failed to add component %s for gameobject %s", componentName, gameobjectID)
 		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("failed to attach component to gameobject"))
@@ -56,7 +60,11 @@ func DeleteComponent(ctx *fiber.Ctx) error {
 
 	gsm := gamestatemanager.Get()
 
-	obj, found := gsm.GetGameobject(gameobjectID)
+	found, obj, err := gsm.GetGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gameobject"))
+	}
 	if !found {
 		ls.Error().Msgf("gameobject with id: %s not found", gameobjectID)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("gameobject not found"))
@@ -93,7 +101,11 @@ func UpdateComponent(ctx *fiber.Ctx) error {
 
 	gsm := gamestatemanager.Get()
 
-	obj, found := gsm.GetGameobject(gameobjectID)
+	found, obj, err := gsm.GetGameobject(gameobjectID)
+	if err != nil {
+		ls.ErrorWith(err).Msg("failed to fetch gameobject")
+		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to fetch gameobject"))
+	}
 	if !found {
 		ls.Error().Msgf("gameobject with id: %s not found", gameobjectID)
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("gameobject not found"))
@@ -119,4 +131,8 @@ func UpdateComponent(ctx *fiber.Ctx) error {
 	ls.Info().Msgf("%s component updated for gameobject with id: %s successfully", componentName, gameobjectID)
 
 	return ctx.Status(http.StatusOK).JSON(resp)
+}
+
+func getCompRegistry() *component.ComponentRegistry {
+	return component.NewComponentRegistry(inputmapping.Get())
 }
