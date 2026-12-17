@@ -47,11 +47,25 @@ func (ocdh *OnCollisionDestroyHandler) Handle(evt models.Event, dt float64) ([]m
 	 this would not lead to a situation of error
 	 But if even one object is not present the handler should return
 	*/
-	obj1, ok := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj1_ID)
+	ok, obj1, err := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj1_ID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collisionOccuredEvt.Obj1_ID).AtSource(eventHandler_OnCollisionDestroyHandler)
+	}
 	if !ok {
 		return []models.Event{}, nil
 	}
-	obj2, ok := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj2_ID)
+	ok, obj2, err := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj2_ID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collisionOccuredEvt.Obj2_ID).AtSource(eventHandler_OnCollisionDestroyHandler)
+	}
 	if !ok {
 		return []models.Event{}, nil
 	}
@@ -135,11 +149,25 @@ func (ocdh *OnCollisionDamageHandler) Handle(evt models.Event, dt float64) ([]mo
 	 this would not lead to a situation of error
 	 But if even one object is not present the handler should return
 	*/
-	obj1, ok := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj1_ID)
+	ok, obj1, err := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj1_ID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collisionOccuredEvt.Obj1_ID).AtSource(eventHandler_OnCollisionDamageHandler)
+	}
 	if !ok {
 		return []models.Event{}, nil
 	}
-	obj2, ok := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj2_ID)
+	ok, obj2, err := ocdh.gsm.GetGameobject(collisionOccuredEvt.Obj2_ID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(collisionOccuredEvt.Obj2_ID).AtSource(eventHandler_OnCollisionDamageHandler)
+	}
 	if !ok {
 		return []models.Event{}, nil
 	}

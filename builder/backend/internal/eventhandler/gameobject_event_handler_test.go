@@ -10,6 +10,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_DestroyGameobjectHandler(t *testing.T) {
@@ -32,7 +33,7 @@ func Test_DestroyGameobjectHandler(t *testing.T) {
 	})
 
 	t.Run("gameobject does not exist", func(t *testing.T) {
-		handler := NewDestroyGameobjectEventHandler(&gamestatemanager.GameStateManager{})
+		handler := NewDestroyGameobjectEventHandler(newGamestateManagerWithScene(t))
 
 		objID := "1234"
 		evt := &event.DestroyGameobjectEvent{
@@ -49,8 +50,9 @@ func Test_DestroyGameobjectHandler(t *testing.T) {
 		objID := "obj123"
 		obj := gameobject.NewGameobjectWithID(objID, compRegistry)
 
-		gsm := gamestatemanager.NewGameStateManager()
-		gsm.AddGameobject(obj)
+		gsm := newGamestateManagerWithScene(t)
+		err := gsm.AddGameobject(obj)
+		require.NoError(t, err)
 
 		handler := NewDestroyGameobjectEventHandler(gsm)
 

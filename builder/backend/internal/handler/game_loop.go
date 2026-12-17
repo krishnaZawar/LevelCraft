@@ -14,8 +14,10 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/inputmanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/models"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/project"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/queue"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/simulationhandler"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 )
 
 // The game loop is where all the command and event processing happens
@@ -41,6 +43,18 @@ func GameLoop() {
 	curFrameStart := time.Now()
 	prevFrameStart := curFrameStart
 
+	// load scene and set for gamestate manager before loop start
+	err := initializeGame(gamestateManager)
+	if err != nil {
+		ls.Handle(
+			diagnostic.NewDiagnostic(
+				diagnostic.Level_Error,
+				"failed to initialize gameloop",
+			).ForAudience(diagnostic.Audience_Developer).WithError(err),
+		)
+		return
+	}
+
 	running := true
 
 	for running {
@@ -62,36 +76,45 @@ func GameLoop() {
 		} else {
 
 			// parse through all input states and the game scene and emit relevant events
-			gameobjects := gamestateManager.ListGameobjects()
-			for input, state := range inputManager.GetAllStates() {
-				if state != inputmanager.KeyState_Down {
-					continue
-				}
-				for _, gameobject := range gameobjects {
-					for _, comp := range gameobject.ListComponents() {
-						if comp.HandlesInput(input) {
-							generator, found := evtGeneratorRegistry.GetValue(comp.GetComponentName())
-							if !found {
-								ls.Handle(
-									diagnostic.NewDiagnostic(
-										diagnostic.Level_Warn,
-										fmt.Sprintf("generator for component %s not found", comp.GetComponentName()),
-									).ForAudience(diagnostic.Audience_Developer).ForComponent(comp.GetComponentName()),
-								)
-								continue
-							}
-							eventCtx := eventgenerator.EventGeneratorCtx{
-								GameobjectID: gameobject.GetID(),
-								Component:    comp,
-								InputKey:     input,
-							}
-							events, diag := generator.GenerateEvents(eventCtx)
-							if diag != nil {
-								ls.Handle(diag)
-								continue
-							}
-							for _, evt := range events {
-								evtQueue.Ingest(evt)
+			gameobjects, err := gamestateManager.ListGameobjects()
+			if err != nil {
+				ls.Handle(
+					diagnostic.NewDiagnostic(
+						diagnostic.Level_Error,
+						"error listing gameobjects",
+					).ForAudience(diagnostic.Audience_Developer).WithError(err),
+				)
+			} else {
+				for input, state := range inputManager.GetAllStates() {
+					if state != inputmanager.KeyState_Down {
+						continue
+					}
+					for _, gameobject := range gameobjects {
+						for _, comp := range gameobject.ListComponents() {
+							if comp.HandlesInput(input) {
+								generator, found := evtGeneratorRegistry.GetValue(comp.GetComponentName())
+								if !found {
+									ls.Handle(
+										diagnostic.NewDiagnostic(
+											diagnostic.Level_Warn,
+											fmt.Sprintf("generator for component %s not found", comp.GetComponentName()),
+										).ForAudience(diagnostic.Audience_Developer).ForComponent(comp.GetComponentName()),
+									)
+									continue
+								}
+								eventCtx := eventgenerator.EventGeneratorCtx{
+									GameobjectID: gameobject.GetID(),
+									Component:    comp,
+									InputKey:     input,
+								}
+								events, diag := generator.GenerateEvents(eventCtx)
+								if diag != nil {
+									ls.Handle(diag)
+									continue
+								}
+								for _, evt := range events {
+									evtQueue.Ingest(evt)
+								}
 							}
 						}
 					}
@@ -103,26 +126,35 @@ func GameLoop() {
 			eventsProcessed = processEvents(evtQueue, evtManager, eventsProcessed, dt)
 
 			// perform simulations
-			gameobjects = gamestateManager.ListGameobjects()
-			for _, gameobject := range gameobjects {
-				for _, comp := range gameobject.ListComponents() {
-					handler, found := simulationHandlerRegistry.GetValue(comp.GetComponentName())
-					if !found {
-						// ls.Warn().Msgf("generator for component %s not found", comp.GetComponentName())
-						continue
-					}
-					simulationCtx := simulationhandler.SimulatorCtx{
-						GameobjectID: gameobject.GetID(),
-						Component:    comp,
-						Dt:           dt,
-					}
-					events, diag := handler.Simulate(simulationCtx)
-					if diag != nil {
-						ls.Handle(diag)
-						continue
-					}
-					for _, event := range events {
-						evtQueue.Ingest(event)
+			gameobjects, err = gamestateManager.ListGameobjects()
+			if err != nil {
+				ls.Handle(
+					diagnostic.NewDiagnostic(
+						diagnostic.Level_Error,
+						"error listing gameobjects",
+					).ForAudience(diagnostic.Audience_Developer).WithError(err),
+				)
+			} else {
+				for _, gameobject := range gameobjects {
+					for _, comp := range gameobject.ListComponents() {
+						handler, found := simulationHandlerRegistry.GetValue(comp.GetComponentName())
+						if !found {
+							// ls.Warn().Msgf("generator for component %s not found", comp.GetComponentName())
+							continue
+						}
+						simulationCtx := simulationhandler.SimulatorCtx{
+							GameobjectID: gameobject.GetID(),
+							Component:    comp,
+							Dt:           dt,
+						}
+						events, diag := handler.Simulate(simulationCtx)
+						if diag != nil {
+							ls.Handle(diag)
+							continue
+						}
+						for _, event := range events {
+							evtQueue.Ingest(event)
+						}
 					}
 				}
 			}
@@ -131,25 +163,34 @@ func GameLoop() {
 			eventsProcessed = processEvents(evtQueue, evtManager, eventsProcessed, dt)
 
 			// detect collisions
-			gameobjects = gamestateManager.ListGameobjects()
-			for outerIdx := 0; outerIdx < len(gameobjects); outerIdx++ {
-				for innerIdx := outerIdx + 1; innerIdx < len(gameobjects); innerIdx++ {
-					detected, diag := collisionSystem.DetectCollision(gameobjects[innerIdx], gameobjects[outerIdx])
-					ls.Handle(diag)
-					if detected {
-						/*
-							Ingest the event in both the queues so that the resolution can be done on priority without hindrance of maxProcessing from a separate queue.
-							While the main eventQueue can listen for the CollisionOccuredEvent and trigger the respective component handlers.
-							This will enable collision resolution as priority while still unblocking the events that would be triggered from this Event
-						*/
-						collisionEvtQueue.Ingest(&event.CollisionOccuredEvent{
-							Obj1_ID: gameobjects[innerIdx].GetID(),
-							Obj2_ID: gameobjects[outerIdx].GetID(),
-						})
-						evtQueue.Ingest(&event.CollisionOccuredEvent{
-							Obj1_ID: gameobjects[innerIdx].GetID(),
-							Obj2_ID: gameobjects[outerIdx].GetID(),
-						})
+			gameobjects, err = gamestateManager.ListGameobjects()
+			if err != nil {
+				ls.Handle(
+					diagnostic.NewDiagnostic(
+						diagnostic.Level_Error,
+						"error listing gameobjects",
+					).ForAudience(diagnostic.Audience_Developer).WithError(err),
+				)
+			} else {
+				for outerIdx := 0; outerIdx < len(gameobjects); outerIdx++ {
+					for innerIdx := outerIdx + 1; innerIdx < len(gameobjects); innerIdx++ {
+						detected, diag := collisionSystem.DetectCollision(gameobjects[innerIdx], gameobjects[outerIdx])
+						ls.Handle(diag)
+						if detected {
+							/*
+								Ingest the event in both the queues so that the resolution can be done on priority without hindrance of maxProcessing from a separate queue.
+								While the main eventQueue can listen for the CollisionOccuredEvent and trigger the respective component handlers.
+								This will enable collision resolution as priority while still unblocking the events that would be triggered from this Event
+							*/
+							collisionEvtQueue.Ingest(&event.CollisionOccuredEvent{
+								Obj1_ID: gameobjects[innerIdx].GetID(),
+								Obj2_ID: gameobjects[outerIdx].GetID(),
+							})
+							evtQueue.Ingest(&event.CollisionOccuredEvent{
+								Obj1_ID: gameobjects[innerIdx].GetID(),
+								Obj2_ID: gameobjects[outerIdx].GetID(),
+							})
+						}
 					}
 				}
 			}
@@ -171,10 +212,20 @@ func GameLoop() {
 			_ = processEvents(evtQueue, evtManager, eventsProcessed, dt)
 		}
 
+		gamestate, err := gamestateManager.GetGameState()
+		if err != nil {
+			ls.Handle(
+				diagnostic.NewDiagnostic(
+					diagnostic.Level_Error,
+					"error fetching gamestate",
+				).ForAudience(diagnostic.Audience_Developer).WithError(err),
+			)
+		}
+
 		resp := models.EventResponse{
 			Success: true,
 			Msg:     "gamestate",
-			Data:    gamestatemanager.Get().GetGameState(),
+			Data:    gamestate,
 		}
 		queue.GetRespQueue().Push(resp)
 
@@ -219,4 +270,17 @@ func processEvents(
 		eventsProcessed++
 	}
 	return eventsProcessed
+}
+
+func initializeGame(gamestateManager *gamestatemanager.GameStateManager) error {
+	scene, err := project.GetActiveProject().LoadGameSceneByParentAndName("", projectmanager.GameFile)
+	if err != nil {
+		return err
+	}
+
+	if err := gamestateManager.LoadScene(scene); err != nil {
+		return err
+	}
+
+	return nil
 }

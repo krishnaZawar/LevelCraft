@@ -34,7 +34,14 @@ func (deh *DamageEventHandler) Handle(evt models.Event, dt float64) ([]models.Ev
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_DamageEventHandler)
 	}
 
-	obj, ok := deh.gsm.GetGameobject(damageEvt.ObjectID)
+	ok, obj, err := deh.gsm.GetGameobject(damageEvt.ObjectID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(damageEvt.ObjectID).AtSource(eventHandler_DamageEventHandler)
+	}
 	if !ok {
 		// no need to return a diagnostic for this as the gameobject could be destroyed because of health exhaustion
 		// hence this condition is not treated as an error

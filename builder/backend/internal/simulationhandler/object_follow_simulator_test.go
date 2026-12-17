@@ -12,8 +12,20 @@ import (
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+func newGamestateManagerWithScene(t *testing.T) *gamestatemanager.GameStateManager {
+	gamescene := &projectmanager.GameScene{
+		Gameobjects: map[string]*gameobject.Gameobject{},
+	}
+	manager := gamestatemanager.NewGameStateManager()
+	err := manager.LoadScene(gamescene)
+	require.NoError(t, err)
+	return manager
+}
 
 var compRegistry = component.NewComponentRegistry(&input.InputMapping{})
 
@@ -230,7 +242,7 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gsm := gamestatemanager.NewGameStateManager()
+			gsm := newGamestateManagerWithScene(t)
 
 			follower := gameobject.NewGameobjectWithID(tt.followerObjDetails.Id, compRegistry)
 			err := follower.BuildFromDetails(tt.followerObjDetails)
@@ -241,8 +253,8 @@ func Test_ObjectFollowSimulationHandler(t *testing.T) {
 			err = target.BuildFromDetails(tt.targetObjDetails)
 			assert.Nil(t, err)
 
-			gsm.AddGameobject(follower)
-			gsm.AddGameobject(target)
+			_ = gsm.AddGameobject(follower)
+			_ = gsm.AddGameobject(target)
 
 			simulator := NewObjectFollowSimulator(gsm)
 			simulationCtx := SimulatorCtx{

@@ -31,11 +31,25 @@ func (dgeh *DestroyGameobjectEventHandler) Handle(evt models.Event, dt float64) 
 		).ForAudience(diagnostic.Audience_Developer).WithError(err).AtSource(eventHandler_DestroyGameobjecEventHandler)
 	}
 
-	_, ok = dgeh.gsm.GetGameobject(destroyGameobjectEvt.ObjID)
+	ok, _, err := dgeh.gsm.GetGameobject(destroyGameobjectEvt.ObjID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error fetching gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(destroyGameobjectEvt.ObjID).AtSource(eventHandler_DestroyGameobjecEventHandler)
+	}
 	if !ok {
 		return []models.Event{}, nil
 	}
-	dgeh.gsm.DeleteGameobject(destroyGameobjectEvt.ObjID)
+	err = dgeh.gsm.DeleteGameobject(destroyGameobjectEvt.ObjID)
+	if err != nil {
+		return nil, diagnostic.NewDiagnostic(
+			diagnostic.Level_Error,
+			"error deleting gameobject",
+		).ForAudience(diagnostic.Audience_Developer).WithError(err).
+			ForGameobject(destroyGameobjectEvt.ObjID).AtSource(eventHandler_DestroyGameobjecEventHandler)
+	}
 
 	return []models.Event{}, diagnostic.NewDiagnostic(
 		diagnostic.Level_Info,

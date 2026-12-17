@@ -69,7 +69,7 @@ func Test_MoveEventHandler(t *testing.T) {
 	})
 
 	t.Run("gameobject does not exist", func(t *testing.T) {
-		handler := NewMoveEventHandler(&gamestatemanager.GameStateManager{})
+		handler := NewMoveEventHandler(newGamestateManagerWithScene(t))
 
 		objID := "1234"
 		dispX, dispY, dt := 12.0, 46.0, 1.0
@@ -91,10 +91,10 @@ func Test_MoveEventHandler(t *testing.T) {
 	})
 
 	t.Run("transform component on gameobject does not exist", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		obj := gameobject.NewGameobject(compRegistry)
-		gsm.AddGameobject(obj)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewMoveEventHandler(gsm)
 
@@ -118,14 +118,14 @@ func Test_MoveEventHandler(t *testing.T) {
 	})
 
 	t.Run("valid event and update", func(t *testing.T) {
-		gsm := gamestatemanager.NewGameStateManager()
+		gsm := newGamestateManagerWithScene(t)
 
 		x, y, w, h := 100.0, 100.0, 100.0, 100.0
 
 		obj := gameobject.NewGameobject(compRegistry)
 		err := obj.AddComponent(component.NewTransform(x, y, w, h))
 		require.NoError(t, err)
-		gsm.AddGameobject(obj)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewMoveEventHandler(gsm)
 

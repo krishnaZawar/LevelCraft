@@ -12,9 +12,20 @@ import (
 	"github.com/krishnaZawar/LevelCraft/utils/component"
 	compbase "github.com/krishnaZawar/LevelCraft/utils/component/base"
 	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func newGamestateManagerWithScene(t *testing.T) *gamestatemanager.GameStateManager {
+	gamescene := &projectmanager.GameScene{
+		Gameobjects: map[string]*gameobject.Gameobject{},
+	}
+	manager := gamestatemanager.NewGameStateManager()
+	err := manager.LoadScene(gamescene)
+	require.NoError(t, err)
+	return manager
+}
 
 func Test_OnCollisionDestroyHandler(t *testing.T) {
 	t.Run("incompatible event type passed", func(t *testing.T) {
@@ -40,8 +51,8 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 		objID := "1234"
 		obj := gameobject.NewGameobjectWithID(objID, compRegistry)
 
-		gsm := gamestatemanager.NewGameStateManager()
-		gsm.AddGameobject(obj)
+		gsm := newGamestateManagerWithScene(t)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewOnCollisionDestroyHandler(gsm)
 		evt := &event.CollisionOccuredEvent{
@@ -59,8 +70,8 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 		objID := "1234"
 		obj := gameobject.NewGameobjectWithID(objID, compRegistry)
 
-		gsm := gamestatemanager.NewGameStateManager()
-		gsm.AddGameobject(obj)
+		gsm := newGamestateManagerWithScene(t)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewOnCollisionDestroyHandler(gsm)
 		evt := &event.CollisionOccuredEvent{
@@ -339,7 +350,7 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gsm := gamestatemanager.NewGameStateManager()
+			gsm := newGamestateManagerWithScene(t)
 
 			obj1 := gameobject.NewGameobjectWithID(tt.obj1_details.Id, compRegistry)
 			err := obj1.BuildFromDetails(tt.obj1_details)
@@ -349,8 +360,8 @@ func Test_OnCollisionDestroyHandler(t *testing.T) {
 			err = obj2.BuildFromDetails(tt.obj2_details)
 			require.NoError(t, err)
 
-			gsm.AddGameobject(obj1)
-			gsm.AddGameobject(obj2)
+			_ = gsm.AddGameobject(obj1)
+			_ = gsm.AddGameobject(obj2)
 
 			evt := &event.CollisionOccuredEvent{
 				Obj1_ID: obj1.GetID(),
@@ -396,8 +407,8 @@ func Test_OnCollisionDamageHandler(t *testing.T) {
 		objID := "1234"
 		obj := gameobject.NewGameobjectWithID(objID, compRegistry)
 
-		gsm := gamestatemanager.NewGameStateManager()
-		gsm.AddGameobject(obj)
+		gsm := newGamestateManagerWithScene(t)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewOnCollisionDamageHandler(gsm)
 		evt := &event.CollisionOccuredEvent{
@@ -415,8 +426,8 @@ func Test_OnCollisionDamageHandler(t *testing.T) {
 		objID := "1234"
 		obj := gameobject.NewGameobjectWithID(objID, compRegistry)
 
-		gsm := gamestatemanager.NewGameStateManager()
-		gsm.AddGameobject(obj)
+		gsm := newGamestateManagerWithScene(t)
+		_ = gsm.AddGameobject(obj)
 
 		handler := NewOnCollisionDamageHandler(gsm)
 		evt := &event.CollisionOccuredEvent{
@@ -730,7 +741,7 @@ func Test_OnCollisionDamageHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gsm := gamestatemanager.NewGameStateManager()
+			gsm := newGamestateManagerWithScene(t)
 
 			obj1 := gameobject.NewGameobjectWithID(tt.obj1_details.Id, compRegistry)
 			err := obj1.BuildFromDetails(tt.obj1_details)
@@ -740,8 +751,8 @@ func Test_OnCollisionDamageHandler(t *testing.T) {
 			err = obj2.BuildFromDetails(tt.obj2_details)
 			require.NoError(t, err)
 
-			gsm.AddGameobject(obj1)
-			gsm.AddGameobject(obj2)
+			_ = gsm.AddGameobject(obj1)
+			_ = gsm.AddGameobject(obj2)
 
 			evt := &event.CollisionOccuredEvent{
 				Obj1_ID: obj1.GetID(),
