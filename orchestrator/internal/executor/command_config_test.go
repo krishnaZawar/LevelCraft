@@ -19,7 +19,7 @@ func Test_BackendConfigs_RunFromSource(t *testing.T) {
 		t.Fatalf("editor Port = %q, want 4000", editor.Port)
 	}
 
-	builder := builderBackendConfig("4000", "/tmp/scene.json")
+	builder := builderBackendConfig("4000", "/tmp/scene")
 	if builder.Name != "go" || builder.Pwd != "../builder/backend" {
 		t.Fatalf("builder config = %+v, want go in ../builder/backend", builder)
 	}
@@ -28,10 +28,10 @@ func Test_BackendConfigs_RunFromSource(t *testing.T) {
 // The scene path is what makes a builder run a particular game, so it has to
 // survive into the command.
 func Test_BuilderBackendConfig_CarriesTheScenePath(t *testing.T) {
-	comm := builderBackendConfig("4000", "/tmp/scene.json")
+	comm := builderBackendConfig("4000", "/tmp/scene")
 
 	args := strings.Join(comm.Args, " ")
-	if !strings.Contains(args, "--file-name /tmp/scene.json") {
+	if !strings.Contains(args, "--project-path /tmp/scene") {
 		t.Fatalf("Args = %v, want them to carry the scene path", comm.Args)
 	}
 	if !strings.Contains(args, "--port 4000") {

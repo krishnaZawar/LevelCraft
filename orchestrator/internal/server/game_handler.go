@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"path/filepath"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/entity"
@@ -28,19 +27,12 @@ func (h *GameHandler) HandleRunGame(ctx *fiber.Ctx) error {
 		return ctx.Status(http.StatusBadRequest).JSON(entity.NewGameActionResponse(false, "failed to parse body"))
 	}
 
-	if req.Filepath == "" {
+	if req.ProjectPath == "" {
 		ls.Error().Msg("no game file provided to run")
 		return ctx.Status(http.StatusBadRequest).JSON(entity.NewGameActionResponse(false, "a game file is required to run a game"))
 	}
 
-	// Matches what the builder accepts, so an unusable path is rejected
-	// before a process is spawned for it
-	if filepath.Ext(req.Filepath) != ".json" {
-		ls.Error().Msg("the filepath does not point to a json file")
-		return ctx.Status(http.StatusBadRequest).JSON(entity.NewGameActionResponse(false, "games can only be run from json files"))
-	}
-
-	if err := h.controller.RunGame(req.Filepath); err != nil {
+	if err := h.controller.RunGame(req.ProjectPath); err != nil {
 		ls.ErrorWith(err).Msg("failed to run the game")
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewGameActionResponse(false, err.Error()))
 	}

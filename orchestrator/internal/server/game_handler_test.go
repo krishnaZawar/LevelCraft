@@ -81,18 +81,13 @@ func Test_HandleRunGame(t *testing.T) {
 	}{
 		{
 			name:       "valid request",
-			body:       `{"filepath":"/tmp/scene.json"}`,
+			body:       `{"projectPath":"/tmp/scene"}`,
 			wantStatus: http.StatusOK,
 			wantRun:    true,
 		},
 		{
-			name:       "missing filepath",
+			name:       "missing projectPath",
 			body:       `{}`,
-			wantStatus: http.StatusBadRequest,
-		},
-		{
-			name:       "non json scene file",
-			body:       `{"filepath":"/tmp/scene.txt"}`,
 			wantStatus: http.StatusBadRequest,
 		},
 		{
@@ -102,7 +97,7 @@ func Test_HandleRunGame(t *testing.T) {
 		},
 		{
 			name:       "orchestrator failed to start the game",
-			body:       `{"filepath":"/tmp/scene.json"}`,
+			body:       `{"projectPath":"/tmp/scene"}`,
 			runErr:     errors.New("builder backend did not become healthy"),
 			wantStatus: http.StatusInternalServerError,
 			wantRun:    true,

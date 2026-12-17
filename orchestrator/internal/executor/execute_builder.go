@@ -26,11 +26,11 @@ func StartBuilderFrontend(backendURI string) (*entity.Process, error) {
 	}, base.FrontendStartupTimeout)
 }
 
-func builderBackendConfig(port string, scenePath string) entity.CommandConfig {
+func builderBackendConfig(port string, projectPath string) entity.CommandConfig {
 	return entity.CommandConfig{
 		Pwd:  "../builder/backend",
 		Name: "go",
-		Args: []string{"run", "cmd/main.go", "--port", port, "--file-name", scenePath},
+		Args: []string{"run", "cmd/main.go", "--port", port, "--project-path", projectPath},
 		Port: port,
 	}
 }
