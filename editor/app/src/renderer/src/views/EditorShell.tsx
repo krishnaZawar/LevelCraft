@@ -87,7 +87,7 @@ function TopBar(): React.JSX.Element {
       <Button
         variant="ghost"
         size="sm"
-        onClick={closeProject}
+        onClick={() => void closeProject()}
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
         <X aria-hidden />
@@ -436,18 +436,14 @@ function RunButton({
   canRunGames: boolean
   activeProject: ProjectSummary | null
   status: RunStatus
-  onRun: (project: ProjectSummary) => void
+  onRun: () => void
   onStop: () => void
 }): React.JSX.Element {
   const isBusy = status === 'starting' || status === 'stopping'
 
   const button =
     status === 'idle' ? (
-      <Button
-        size="sm"
-        disabled={!activeProject || !canRunGames}
-        onClick={() => activeProject && onRun(activeProject)}
-      >
+      <Button size="sm" disabled={!activeProject || !canRunGames} onClick={onRun}>
         <Play aria-hidden />
         Run
       </Button>
@@ -500,7 +496,7 @@ function WorkspaceToolbar(): React.JSX.Element {
     if (!activeProject) return
     setSaveState('saving')
     try {
-      await saveGame(activeProject.scenePath)
+      await saveGame()
       setSaveState('saved')
       setTimeout(() => setSaveState('idle'), 1500)
     } catch (err) {

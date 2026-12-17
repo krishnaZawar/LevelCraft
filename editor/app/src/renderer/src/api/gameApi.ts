@@ -121,12 +121,14 @@ export async function getGameState(): Promise<GetGameStateResponse> {
   return { success: res.success, gameState: toGameState(res.gameState) }
 }
 
-export function saveGame(filepath: string): Promise<SaveGameResponse> {
-  return request<SaveGameResponse>('POST', '/game/save', { filepath })
+// Saves the active project's scene — path comes from the backend session.
+export function saveGame(): Promise<SaveGameResponse> {
+  return request<SaveGameResponse>('POST', '/game/save')
 }
 
-export async function loadGame(filepath: string): Promise<LoadGameResponse> {
-  const res = await request<WireGameStateResponse>('POST', '/game/load', { filepath })
+// Loads the active project's scene into the backend gamestate.
+export async function loadGame(): Promise<LoadGameResponse> {
+  const res = await request<WireGameStateResponse>('POST', '/game/load')
   return { success: res.success, gameState: toGameState(res.gameState) }
 }
 

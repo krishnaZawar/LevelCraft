@@ -20,12 +20,12 @@ export function dispatchMenuAction(action: MenuAction): void {
       break
 
     case 'close-project':
-      store.closeProject()
+      void store.closeProject()
       break
 
     case 'save-project':
       if (store.activeProject) {
-        saveGame(store.activeProject.scenePath).catch((err: Error) => {
+        saveGame().catch((err: Error) => {
           useProjectStore.setState({ error: err.message })
         })
       }

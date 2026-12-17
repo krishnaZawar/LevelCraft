@@ -1,13 +1,10 @@
 import { dialog, ipcMain } from 'electron'
 import {
-  clearTempScene,
-  createProject,
-  createTempScene,
+  allocateTempProject,
+  clearTempProject,
   getProjectsRoot,
-  getRecentProjectPaths,
   listProjects,
-  openProjectFromPath,
-  rememberRecentProject
+  openProjectFromPath
 } from './project'
 
 export function registerProjectIpcHandlers(): void {
@@ -15,19 +12,9 @@ export function registerProjectIpcHandlers(): void {
 
   ipcMain.handle('project:list', () => listProjects())
 
-  ipcMain.handle('project:create', async (_event, name: string) => {
-    const result = await createProject(name)
-    if (result.ok) await rememberRecentProject(result.project.path)
-    return result
-  })
-
-  ipcMain.handle('project:openFromPath', async (_event, projectPath: string) => {
-    const result = await openProjectFromPath(projectPath)
-    if (result.ok) await rememberRecentProject(result.project.path)
-    return result
-  })
-
-  ipcMain.handle('project:getRecentPaths', () => getRecentProjectPaths())
+  ipcMain.handle('project:openFromPath', (_event, projectPath: string) =>
+    openProjectFromPath(projectPath)
+  )
 
   ipcMain.handle('project:browseForFolder', async () => {
     const result = await dialog.showOpenDialog({
@@ -39,12 +26,8 @@ export function registerProjectIpcHandlers(): void {
   })
 }
 
-// The temporary project a game run is played from. Creating and clearing it is
-// filesystem work; deciding when a run starts and ends is the orchestrator's.
+// Reserves a temp path for a run; the editor backend creates/deletes the project.
 export function registerGameIpcHandlers(): void {
-  ipcMain.handle('game:createTempScene', (_event, sourceName: string) =>
-    createTempScene(sourceName)
-  )
-
-  ipcMain.handle('game:clearTempScene', () => clearTempScene())
+  ipcMain.handle('game:allocateTempProject', () => allocateTempProject())
+  ipcMain.handle('game:clearTempProject', () => clearTempProject())
 }
