@@ -43,18 +43,6 @@ func GameLoop() {
 	curFrameStart := time.Now()
 	prevFrameStart := curFrameStart
 
-	// load scene and set for gamestate manager before loop start
-	err := initializeGame(gamestateManager)
-	if err != nil {
-		ls.Handle(
-			diagnostic.NewDiagnostic(
-				diagnostic.Level_Error,
-				"failed to initialize gameloop",
-			).ForAudience(diagnostic.Audience_Developer).WithError(err),
-		)
-		return
-	}
-
 	running := true
 
 	for running {
@@ -272,7 +260,7 @@ func processEvents(
 	return eventsProcessed
 }
 
-func initializeGame(gamestateManager *gamestatemanager.GameStateManager) error {
+func InitializeGameLoop(gamestateManager *gamestatemanager.GameStateManager) error {
 	scene, err := project.GetActiveProject().LoadGameSceneByParentAndName("", projectmanager.GameFile)
 	if err != nil {
 		return err

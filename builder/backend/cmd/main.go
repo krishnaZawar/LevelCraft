@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/handler"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/inputmanager"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/project"
@@ -39,6 +40,11 @@ func main() {
 	err = project.LoadProject(*projectPath)
 	if err != nil {
 		panic(fmt.Sprintf("failed to load project due to %+v", err))
+	}
+
+	err = handler.InitializeGameLoop(gamestatemanager.Get())
+	if err != nil {
+		panic(fmt.Sprintf("failed to initialize the game loop, %+v", err))
 	}
 
 	router.CreateRoutes(app)
