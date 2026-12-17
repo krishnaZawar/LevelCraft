@@ -45,8 +45,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T
 }
 
-export function runGame(filepath: string): Promise<GameActionResponse> {
-  return request<GameActionResponse>('POST', '/game/run', { filepath })
+export function runGame(projectPath: string): Promise<GameActionResponse> {
+  return request<GameActionResponse>('POST', '/game/run', { projectPath })
 }
 
 export function stopGame(): Promise<GameActionResponse> {

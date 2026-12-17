@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
-import { type ProjectSummary } from '../../../shared/project'
-import { saveGame } from '../api/gameApi'
+import { deleteProject as apiDeleteProject, prepareProjectRun } from '../api/projectApi'
 import { getGameStatus, runGame, stopGame } from '../api/orchestratorApi'
 
 // Polled rather than pushed: the orchestrator has no channel back here, and a
@@ -13,11 +12,12 @@ export type RunStatus = 'idle' | 'starting' | 'running' | 'stopping'
 interface RunStoreState {
   status: RunStatus
 
-  run: (project: ProjectSummary) => Promise<void>
+  run: () => Promise<void>
   stop: () => Promise<void>
 }
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
+let activeTempProjectPath: string | null = null
 
 function stopPolling(): void {
   if (pollTimer !== null) {
@@ -28,28 +28,38 @@ function stopPolling(): void {
 
 // Never throws: this runs on paths already handling a failure, and a stuck
 // temp folder shouldn't mask whatever went wrong first.
-async function clearTempScene(): Promise<void> {
+async function clearTempProject(): Promise<void> {
+  const path = activeTempProjectPath
+  activeTempProjectPath = null
+  if (path) {
+    try {
+      await apiDeleteProject(path)
+    } catch (err) {
+      console.error('failed to delete the temporary game project:', (err as Error).message)
+    }
+  }
   try {
-    await window.api.game.clearTempScene()
+    await window.api.game.clearTempProject()
   } catch (err) {
-    console.error('failed to clear the temporary game project:', (err as Error).message)
+    console.error('failed to clear the temporary game project slot:', (err as Error).message)
   }
 }
 
 export const useRunStore = create<RunStoreState>((set, get) => ({
   status: 'idle',
 
-  run: async (project) => {
+  run: async () => {
     if (get().status !== 'idle') return
     set({ status: 'starting' })
 
     try {
-      // A throwaway copy, so running never saves over the project's scene.
-      const temp = await window.api.game.createTempScene(project.name)
-      await saveGame(temp.scenePath)
-      await runGame(temp.scenePath)
+      // Throwaway copy of the active project + current in-memory scene.
+      const slot = await window.api.game.allocateTempProject()
+      activeTempProjectPath = slot.path
+      await prepareProjectRun(slot.parentPath, slot.name)
+      await runGame(slot.path)
     } catch (err) {
-      await clearTempScene()
+      await clearTempProject()
       set({ status: 'idle' })
       toast.error("Couldn't run the game", { description: (err as Error).message })
       return
@@ -71,7 +81,7 @@ export const useRunStore = create<RunStoreState>((set, get) => ({
         // the same as the run ending.
       }
       stopPolling()
-      await clearTempScene()
+      await clearTempProject()
       set({ status: 'idle' })
     }
 
@@ -91,7 +101,7 @@ export const useRunStore = create<RunStoreState>((set, get) => ({
       toast.error("Couldn't stop the game", { description: (err as Error).message })
     }
 
-    await clearTempScene()
+    await clearTempProject()
     set({ status: 'idle' })
   }
 }))

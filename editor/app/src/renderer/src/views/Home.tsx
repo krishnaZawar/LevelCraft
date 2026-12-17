@@ -111,7 +111,8 @@ function NewProjectDialog(): React.JSX.Element {
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
           <DialogDescription>
-            Creates a new folder under your LevelCraft Projects directory.
+            Creates a new folder under your LevelCraft Projects directory. Name must start with a
+            letter; use letters, numbers, dots, underscores, or hyphens only.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,7 +121,7 @@ function NewProjectDialog(): React.JSX.Element {
           <Input
             id="new-project-name"
             autoFocus
-            placeholder="My Game"
+            placeholder="MyGame"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
