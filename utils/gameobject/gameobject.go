@@ -38,6 +38,10 @@ type Gameobject struct {
 	name       string                         // name of the gameobject
 	group      string                         // the group that the gameobject belongs to
 	components map[string]component.Component // collection of all the Components held by the gameobject
+	// the order components were added in. A map has no order of its own, and
+	// ranging over one is deliberately randomised in Go, so without this the
+	// object would report its components in a different order on every call.
+	componentOrder []string
 
 	registry *component.ComponentRegistry // injected to build the gameobject from details provided
 }
@@ -53,9 +57,10 @@ type GameobjectDetails struct {
 
 func NewGameobject(registry *component.ComponentRegistry) *Gameobject {
 	obj := &Gameobject{
-		id:         uuid.NewString(),
-		components: make(map[string]component.Component),
-		registry:   registry,
+		id:             uuid.NewString(),
+		components:     make(map[string]component.Component),
+		componentOrder: []string{},
+		registry:       registry,
 	}
 	obj.SetName(DefaultGameobjectName)
 	obj.SetGroup(DefaultGameobjectGroup)
@@ -64,9 +69,10 @@ func NewGameobject(registry *component.ComponentRegistry) *Gameobject {
 
 func NewGameobjectWithID(id string, registry *component.ComponentRegistry) *Gameobject {
 	obj := &Gameobject{
-		id:         id,
-		components: make(map[string]component.Component),
-		registry:   registry,
+		id:             id,
+		components:     make(map[string]component.Component),
+		componentOrder: []string{},
+		registry:       registry,
 	}
 	obj.SetName(DefaultGameobjectName)
 	obj.SetGroup(DefaultGameobjectGroup)
@@ -92,12 +98,22 @@ func (g *Gameobject) AddComponent(comp component.Component) error {
 		return NewErrDuplicateComponentDetails(comp.GetComponentName())
 	}
 	g.components[comp.GetComponentName()] = comp
+	g.componentOrder = append(g.componentOrder, comp.GetComponentName())
 	return nil
 }
 
 // removes an existing component from the gameobject
 func (g *Gameobject) RemoveComponent(name string) {
+	if _, ok := g.components[name]; !ok {
+		return
+	}
 	delete(g.components, name)
+	for i, existing := range g.componentOrder {
+		if existing == name {
+			g.componentOrder = append(g.componentOrder[:i], g.componentOrder[i+1:]...)
+			break
+		}
+	}
 }
 
 // Returns the requested component
@@ -113,8 +129,8 @@ func (g *Gameobject) GetComponent(componentName string) (component.Component, bo
 // List all the components the gameobject holds
 func (g *Gameobject) ListComponents() []component.Component {
 	comps := []component.Component{}
-	for _, comp := range g.components {
-		comps = append(comps, comp)
+	for _, name := range g.componentOrder {
+		comps = append(comps, g.components[name])
 	}
 	return comps
 }
@@ -122,7 +138,7 @@ func (g *Gameobject) ListComponents() []component.Component {
 // Returns the all the details of the gameobject
 func (g *Gameobject) GetGameobjectDetails() GameobjectDetails {
 	componentsData := []component.ComponentDetails{}
-	for componentName := range g.components {
+	for _, componentName := range g.componentOrder {
 		componentsData = append(componentsData, g.components[componentName].GetComponentDetails())
 	}
 	return GameobjectDetails{
@@ -164,6 +180,7 @@ func (g *Gameobject) BuildFromDetails(data GameobjectDetails) error {
 	g.SetName(data.Name)
 	g.SetGroup(data.Group)
 	g.components = intermediary.components
+	g.componentOrder = intermediary.componentOrder
 
 	return nil
 }
