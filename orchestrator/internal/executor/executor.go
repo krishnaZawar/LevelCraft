@@ -45,6 +45,9 @@ func buildAndRunProcess(processName string, comm *entity.CommandConfig) (*entity
 	cmd := exec.Command(comm.Name, comm.Args...) //nolint:gosec // subprocess launched with internal commandConfigs, no tainted inputs or agrs
 	cmd.Dir = comm.Pwd
 	cmd.Stdout = os.Stdout
+	if comm.Stdout != nil {
+		cmd.Stdout = comm.Stdout
+	}
 	if len(comm.Env) > 0 {
 		cmd.Env = append(os.Environ(), comm.Env...)
 	}

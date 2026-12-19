@@ -19,4 +19,5 @@ func CreateRoutes(app *fiber.App, controller GameController) {
 	game.Post("/run", handler.HandleRunGame)
 	game.Post("/stop", handler.HandleStopGame)
 	game.Get("/status", handler.HandleGameStatus)
+	game.Get("/logs", handler.HandleGameLogs)
 }

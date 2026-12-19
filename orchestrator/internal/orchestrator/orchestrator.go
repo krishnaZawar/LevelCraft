@@ -9,6 +9,7 @@ import (
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/base"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/entity"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/executor"
+	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/gamelog"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/server"
 	"github.com/krishnaZawar/LevelCraft/utils/logger"
 )
@@ -48,11 +49,14 @@ type Orchestrator struct {
 	// process name -> process. Guarded by mu: the monitor loop reads it while
 	// the control API's handlers mutate it from the HTTP server's goroutines
 	processes map[string]*entity.Process
+	// the current run's user-facing logs, served to the editor's console
+	logs *gamelog.Store
 }
 
 func NewOrchestrator() *Orchestrator {
 	return &Orchestrator{
 		processes: make(map[string]*entity.Process),
+		logs:      gamelog.NewStore(),
 	}
 }
 
@@ -131,8 +135,11 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 		return ErrGameAlreadyRunning
 	}
 
+	// each run starts with an empty console rather than the last run's logs
+	o.logs.Reset()
+
 	if err := o.runProcess(func() (*entity.Process, error) {
-		return executor.StartBuilderBackend(projectPath)
+		return executor.StartBuilderBackend(projectPath, o.logs)
 	}); err != nil {
 		o.StopGame()
 		return err
@@ -154,6 +161,11 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 
 	ls.Info().Msgf("game run started for project %s", projectPath)
 	return nil
+}
+
+// GameLogs exposes the current run's user-facing logs
+func (o *Orchestrator) GameLogs() *gamelog.Store {
+	return o.logs
 }
 
 // StopGame stops every process belonging to the current game run
