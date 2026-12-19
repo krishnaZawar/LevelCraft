@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/base"
+	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/gamelog"
 	"github.com/krishnaZawar/LevelCraft/utils/logger"
 )
 
@@ -22,6 +23,9 @@ type GameController interface {
 
 	// reports whether a game run is currently live
 	IsGameRunning() bool
+
+	// the current run's user-facing logs, streamed to the editor's console
+	GameLogs() *gamelog.Store
 }
 
 // Start brings up the control API on an OS assigned port and returns its base
