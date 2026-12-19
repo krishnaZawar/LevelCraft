@@ -119,7 +119,7 @@ Whether you're getting started with LevelCraft or looking to understand how it w
 | [The editor](./user-guide/editor.md) | The panels, the canvas, and how to run your game |
 | [Projects](./user-guide/projects.md) | Creating a project, what is inside one, and how to look after it |
 | [Gameobjects](./user-guide/gameobjects.md) | What an object is, its lifecycle, and how to compose one |
-| [Components](./user-guide/components.md) | Every component, its attributes, and what it depends on |
+| [Components](./user-guide/components/) | Every component, its attributes, and what it requires |
 
 > **Note:** The User Guide follows the engine, which is still early. It is kept in step with what is actually implemented rather than what is planned.
 
