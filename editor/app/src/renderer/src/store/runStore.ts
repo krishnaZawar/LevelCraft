@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import { deleteProject as apiDeleteProject, prepareProjectRun } from '../api/projectApi'
 import { getGameStatus, runGame, stopGame } from '../api/orchestratorApi'
+import { resetConsoleForRun } from './consoleStore'
 
 // Polled rather than pushed: the orchestrator has no channel back here, and a
 // run can end unseen — the player window closing, or the builder crashing.
@@ -58,6 +59,9 @@ export const useRunStore = create<RunStoreState>((set, get) => ({
       activeTempProjectPath = slot.path
       await prepareProjectRun(slot.parentPath, slot.name)
       await runGame(slot.path)
+      // The orchestrator clears its own buffer for the new run, so the
+      // console starts empty too rather than showing the last run's logs.
+      resetConsoleForRun()
     } catch (err) {
       await clearTempProject()
       set({ status: 'idle' })

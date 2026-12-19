@@ -6,8 +6,16 @@ import { cn } from '@/lib/utils'
 function ScrollArea({
   className,
   children,
+  // Exposed so a caller can read the scroll position, which the viewport
+  // owns rather than the root: the console follows new logs only while the
+  // reader is already at the bottom.
+  viewportRef,
+  onViewportScroll,
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+}: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
+  viewportRef?: React.Ref<HTMLDivElement>
+  onViewportScroll?: React.UIEventHandler<HTMLDivElement>
+}) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
@@ -15,6 +23,8 @@ function ScrollArea({
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
+        onScroll={onViewportScroll}
         data-slot="scroll-area-viewport"
         // Radix renders the viewport's content in a `display: table` wrapper,
         // which shrink-wraps to its content and so grows past a narrow panel
