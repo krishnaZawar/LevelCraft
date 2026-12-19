@@ -198,3 +198,99 @@ func TestBuildGamesceneFromDetailsDuplicateError(t *testing.T) {
 		t.Errorf("unexpected error message: %v", err)
 	}
 }
+
+// Saving a scene nobody changed should produce the same bytes. Before the
+// scene carried an order that was not true: both the objects and each
+// object's components came out of a map, so every save rewrote the file.
+func TestSceneOrderIsStable(t *testing.T) {
+	scenaData := []byte(`[
+		{"id":"obj1","name":"Player","group":"player","components":[
+			{"name":"Transform","data":{"x":1,"y":2,"w":3,"h":4}},
+			{"name":"Color","data":{"r":1,"g":2,"b":3,"a":4}},
+			{"name":"Collider","data":{"immovable":false}}]},
+		{"id":"obj2","name":"Wall","group":"walls","components":[
+			{"name":"Collider","data":{"immovable":true}},
+			{"name":"Transform","data":{"x":5,"y":6,"w":7,"h":8}}]},
+		{"id":"obj3","name":"Coin","group":"coins","components":[]}
+	]`)
+
+	t.Run("a round trip preserves object and component order", func(t *testing.T) {
+		scene, err := BuildGamesceneFromDetails(scenaData, test_compRegistry)
+		require.NoError(t, err)
+
+		var ids []string
+		for _, obj := range scene.ObjectsInOrder() {
+			ids = append(ids, obj.GetID())
+		}
+		assert.Equal(t, []string{"obj1", "obj2", "obj3"}, ids)
+
+		var first []string
+		for _, details := range scene.Gameobjects["obj2"].GetGameobjectDetails().Components {
+			first = append(first, details.Name)
+		}
+		assert.Equal(t, []string{"Collider", "Transform"}, first)
+	})
+
+	t.Run("saving an unchanged scene is byte for byte identical", func(t *testing.T) {
+		scene, err := BuildGamesceneFromDetails(scenaData, test_compRegistry)
+		require.NoError(t, err)
+
+		want, err := BuildDetailsFromGamescene(scene)
+		require.NoError(t, err)
+		for range 20 {
+			got, err := BuildDetailsFromGamescene(scene)
+			require.NoError(t, err)
+			assert.Equal(t, string(want), string(got))
+		}
+	})
+
+	t.Run("reloading what was saved gives the same file again", func(t *testing.T) {
+		scene, err := BuildGamesceneFromDetails(scenaData, test_compRegistry)
+		require.NoError(t, err)
+		saved, err := BuildDetailsFromGamescene(scene)
+		require.NoError(t, err)
+
+		reloaded, err := BuildGamesceneFromDetails(saved, test_compRegistry)
+		require.NoError(t, err)
+		resaved, err := BuildDetailsFromGamescene(reloaded)
+		require.NoError(t, err)
+
+		assert.Equal(t, string(saved), string(resaved))
+	})
+
+	t.Run("a scene assembled without an order still reads back the same", func(t *testing.T) {
+		scene := &GameScene{Gameobjects: map[string]*gameobject.Gameobject{}}
+		for _, id := range []string{"c", "a", "b"} {
+			scene.Gameobjects[id] = gameobject.NewGameobjectWithID(id, test_compRegistry)
+		}
+		var want []string
+		for _, obj := range scene.ObjectsInOrder() {
+			want = append(want, obj.GetID())
+		}
+		assert.Equal(t, []string{"a", "b", "c"}, want, "falls back to id order rather than map order")
+		for range 20 {
+			var got []string
+			for _, obj := range scene.ObjectsInOrder() {
+				got = append(got, obj.GetID())
+			}
+			assert.Equal(t, want, got)
+		}
+	})
+
+	t.Run("add and remove keep the order honest", func(t *testing.T) {
+		scene, err := BuildGamesceneFromDetails(scenaData, test_compRegistry)
+		require.NoError(t, err)
+
+		added := gameobject.NewGameobjectWithID("obj4", test_compRegistry)
+		scene.AddGameobject(added)
+		scene.RemoveGameobject("obj2")
+		scene.RemoveGameobject("missing")
+
+		var ids []string
+		for _, obj := range scene.ObjectsInOrder() {
+			ids = append(ids, obj.GetID())
+		}
+		assert.Equal(t, []string{"obj1", "obj3", "obj4"}, ids)
+		assert.Len(t, scene.Gameobjects, 3)
+	})
+}

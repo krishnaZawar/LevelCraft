@@ -334,3 +334,78 @@ func Test_GetGameobjectDetails(t *testing.T) {
 
 	assert.Equal(t, data, expectedData)
 }
+
+// A map has no order and Go randomises ranging over one, so these cover the
+// guarantee the panel depends on: an object reports its components the same
+// way every time, and only adding or removing changes that.
+func Test_ComponentOrderIsStable(t *testing.T) {
+	names := func(obj *Gameobject) []string {
+		out := []string{}
+		for _, details := range obj.GetGameobjectDetails().Components {
+			out = append(out, details.Name)
+		}
+		return out
+	}
+
+	build := func(t *testing.T) *Gameobject {
+		t.Helper()
+		obj := NewGameobject(registry)
+		for _, comp := range []component.Component{
+			component.NewTransform(1, 2, 3, 4),
+			component.NewColor(1, 2, 3, 4),
+			component.NewCollider(false),
+			component.NewHealth(10),
+		} {
+			require.NoError(t, obj.AddComponent(comp))
+		}
+		return obj
+	}
+
+	t.Run("components come back in the order they were added", func(t *testing.T) {
+		assert.Equal(t, []string{"Transform", "Color", "Collider", "Health"}, names(build(t)))
+	})
+
+	t.Run("repeated reads do not reshuffle", func(t *testing.T) {
+		obj := build(t)
+		first := names(obj)
+		for range 20 {
+			assert.Equal(t, first, names(obj))
+		}
+	})
+
+	t.Run("two objects built the same way agree", func(t *testing.T) {
+		assert.Equal(t, names(build(t)), names(build(t)))
+	})
+
+	t.Run("removing one leaves the rest in place", func(t *testing.T) {
+		obj := build(t)
+		obj.RemoveComponent("Color")
+		assert.Equal(t, []string{"Transform", "Collider", "Health"}, names(obj))
+	})
+
+	t.Run("removing something absent changes nothing", func(t *testing.T) {
+		obj := build(t)
+		obj.RemoveComponent("InputMovement")
+		assert.Equal(t, []string{"Transform", "Color", "Collider", "Health"}, names(obj))
+	})
+
+	t.Run("re-adding puts it at the end rather than its old place", func(t *testing.T) {
+		obj := build(t)
+		obj.RemoveComponent("Transform")
+		require.NoError(t, obj.AddComponent(component.NewTransform(1, 2, 3, 4)))
+		assert.Equal(t, []string{"Color", "Collider", "Health", "Transform"}, names(obj))
+	})
+
+	t.Run("a rejected duplicate does not appear twice", func(t *testing.T) {
+		obj := build(t)
+		require.Error(t, obj.AddComponent(component.NewColor(9, 9, 9, 9)))
+		assert.Equal(t, []string{"Transform", "Color", "Collider", "Health"}, names(obj))
+	})
+
+	t.Run("loading details keeps the order they were written in", func(t *testing.T) {
+		source := build(t)
+		rebuilt := NewGameobjectWithID(source.GetID(), registry)
+		require.NoError(t, rebuilt.BuildFromDetails(source.GetGameobjectDetails()))
+		assert.Equal(t, names(source), names(rebuilt))
+	})
+}
