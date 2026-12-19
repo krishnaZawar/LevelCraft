@@ -49,28 +49,26 @@ function identityOf(entry: LogEntry): string {
 
 // Rows to draw, oldest first.
 //
-// Collapsing keeps each group in the position of its first appearance but
-// shows the newest entry of the group, so a list does not reshuffle as
-// repeats arrive while still reflecting the latest occurrence.
+// A collapsed group sits where it last happened, not where it first did.
+// This is a live tail that follows its own bottom, so a message repeating
+// now has to reappear at the bottom; leaving it in place would tick a
+// counter somewhere off screen and look like nothing happened.
 export function visibleRows(entries: LogEntry[], levels: LevelFilter, collapse: boolean): LogRow[] {
   const kept = entries.filter((entry) => levels[levelOf(entry)])
   if (!collapse) {
     return kept.map((entry) => ({ entry, count: 1 }))
   }
 
-  const rows: LogRow[] = []
-  const seen = new Map<string, number>()
+  // A Map keeps insertion order, so deleting before setting is what moves a
+  // repeated group to the end.
+  const groups = new Map<string, LogRow>()
   for (const entry of kept) {
     const identity = identityOf(entry)
-    const at = seen.get(identity)
-    if (at === undefined) {
-      seen.set(identity, rows.length)
-      rows.push({ entry, count: 1 })
-      continue
-    }
-    rows[at] = { entry, count: rows[at].count + 1 }
+    const existing = groups.get(identity)
+    groups.delete(identity)
+    groups.set(identity, { entry, count: (existing?.count ?? 0) + 1 })
   }
-  return rows
+  return [...groups.values()]
 }
 
 // Reads as a clock rather than a date: every entry belongs to the run you

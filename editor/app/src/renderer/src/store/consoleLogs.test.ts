@@ -78,15 +78,37 @@ describe('visibleRows', () => {
     expect(rows[0].entry.seq).toBe(latest.seq)
   })
 
-  it('holds a group in the place it first appeared', () => {
+  // The console follows its own bottom, so a message repeating now has to
+  // reappear there rather than ticking a counter further up the list.
+  it('moves a repeated group to where it last happened', () => {
     const entries = [
       entry({ message: 'first' }),
       entry({ message: 'second' }),
       entry({ message: 'first' })
     ]
     const rows = visibleRows(entries, ALL, true)
-    expect(rows.map((row) => row.entry.message)).toEqual(['first', 'second'])
-    expect(rows[0].count).toBe(2)
+    expect(rows.map((row) => row.entry.message)).toEqual(['second', 'first'])
+    expect(rows[1].count).toBe(2)
+  })
+
+  it('keeps a key pressed and released apart, and surfaces each repeat', () => {
+    const press = (key: string): LogEntry => entry({ message: `${key} key pressed` })
+    const release = (key: string): LogEntry => entry({ message: `${key} key released` })
+    const rows = visibleRows(
+      [press('KEY_A'), release('KEY_A'), press('KEY_W'), press('KEY_A')],
+      ALL,
+      true
+    )
+    expect(rows.map((row) => `${row.entry.message} x${row.count}`)).toEqual([
+      'KEY_A key released x1',
+      'KEY_W key pressed x1',
+      'KEY_A key pressed x2'
+    ])
+  })
+
+  it('leaves order alone when a group does not repeat', () => {
+    const entries = [entry({ message: 'a' }), entry({ message: 'b' }), entry({ message: 'c' })]
+    expect(visibleRows(entries, ALL, true).map((row) => row.entry.message)).toEqual(['a', 'b', 'c'])
   })
 
   // which object a message is about is the useful half of it
