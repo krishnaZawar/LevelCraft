@@ -34,7 +34,10 @@ func openLogStream(t *testing.T, controller GameController) *http.Response {
 	url := "http://" + listener.Addr().String() + "/game/logs"
 	var resp *http.Response
 	for range 50 {
-		resp, err = http.Get(url) //nolint:noctx // short-lived test request
+		var req *http.Request
+		req, err = http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+		require.NoError(t, err)
+		resp, err = http.DefaultClient.Do(req)
 		if err == nil {
 			break
 		}

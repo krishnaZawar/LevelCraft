@@ -37,7 +37,9 @@ func (w *Writer) Write(p []byte) (int, error) {
 	}
 
 	w.mu.Lock()
-	pending := append(w.leftover, p...)
+	pending := make([]byte, 0, len(w.leftover)+len(p))
+	pending = append(pending, w.leftover...)
+	pending = append(pending, p...)
 	var lines [][]byte
 	for {
 		at := bytes.IndexByte(pending, '\n')
