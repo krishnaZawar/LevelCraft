@@ -1,125 +1,78 @@
 # Gameobjects
 
-A gameobject is the entity your game is built around. The player, an enemy, a wall, a coin, the floor: each one is a gameobject.
+Gameobjects are the building blocks of your game. A player, an enemy, a wall, or a coin are all gameobjects.
 
-![The Hierarchy panel listing four gameobjects: Coin, Enemy, Player and Wall](./images/scene-objects.png)
-
-Everything in your scene appears here, and all of it is the same kind of thing.
+Every object in your scene is a gameobject. What makes them different is the components attached to them.
 
 ## Understanding gameobjects
 
-An object by itself is close to nothing. It has no shape, no colour and no behaviour.
+A gameobject by itself has no appearance or behaviour. Components define what it looks like, where it is, and what it can do.
 
-Everything you can see or notice about an object comes from the **components** attached to it. A square appears because the object carries a `Transform` and a `Color`. It moves because it carries `InputMovement`. It blocks the player because it carries a `Collider`.
+For example, adding a Transform gives an object a position and size, while Color gives it an appearance. Adding InputMovement allows it to respond to user input.
 
-So an object is not a kind of thing you pick from a list. It is a container, and what you put in it is what it becomes.
+Rather than choosing predefined types like Player or Enemy, you build objects by combining the components they need.
 
-| An object is | |
+Every gameobject has a few basic properties:
+
+| Property | Purpose |
 | --- | --- |
-| **id** | Assigned once and never changes. How other components point at this exact object |
-| **name** | For you, so the hierarchy reads well |
-| **group** | A label that classifies the object alongside others like it |
-| **components** | Everything the object looks like and does |
+| **id** | Uniquely identifies the object and allows other components to reference it. |
+| **name** | Identifies the object in the editor and Hierarchy. |
+| **group** | Classifies the object alongside other objects. |
+| **components** | Define the object's appearance and behaviour. |
 
-The first three sit at the top of the Attributes panel.
-
-![The name, group and id of the selected object at the top of the Attributes panel](./images/object-identity.png)
-
-The id is the one you rarely touch but sometimes need: [ObjectFollow](./components/object-follow.md) asks for it when you point one object at another.
-
-There is no player type or enemy type in LevelCraft. An object is a player because it carries `InputMovement`, and an enemy because it carries `OnCollisionDamage`.
-
-> A new object has **no components at all**. It exists, but with no position and nothing to draw, so it stays invisible until you add a `Transform`.
+You can view and edit these properties in the Attributes panel.
 
 ## Creating one
 
-1. **Add Object** in the toolbar. It appears in the Hierarchy and is selected for you.
-2. **Name it** in the Attributes panel, so the hierarchy stays readable.
-3. **Set its group**, which starts as the placeholder `Group`.
-4. **Add components** from **Add component** at the bottom of the panel.
-5. **Set their attributes** on each card.
+You can create and configure gameobjects directly from the editor.
 
-Values apply the moment you commit them. **Save** is what makes them permanent.
+1. Click **Add Object** in the toolbar. The new object appears in the Hierarchy and is selected automatically.
+2. Set its **Name** in the Attributes panel.
+3. Choose a **Group** to classify it.
+4. Click **Add Component** to attach the components it needs.
+5. Configure the component settings in their respective cards.
 
-## Building objects by composition
+You can continue adding or changing components as needed.
 
-Ask what the thing needs to do, then add the components that do it.
+For more information about navigating the editor, see [The Editor](./editor.md).
 
-**A player you can steer**
+## Adding components
 
-| Component | What it contributes |
+Think about what you want an object to do, then add the components that provide that functionality.
+
+For example, start by creating a player that can appear in the scene and move using keyboard input:
+
+| Component | Purpose |
 | --- | --- |
-| `Transform` | Somewhere to be, and a size |
-| `Color` | Something to see |
-| `InputMovement` | Moves when keys are held |
-| `Collider` | A body, so walls stop it |
+| `Transform` | Sets the player's position and size. |
+| `Color` | Makes the player visible. |
+| `InputMovement` | Allows the player to move using keyboard input. |
 
-Stacked up in the Attributes panel, that is the whole player.
+Now, suppose you also want the player to collide with walls and other objects instead of passing through them. Add a `Collider`.
 
-![The Player's component cards: Color, InputMovement, Collider, Health and Transform](./images/object-composition.png)
+You might also want the player to have health so they can take damage during the game. Add a `Health` component.
 
-Nothing here says "player". It is a position, a colour, a response to keys, a body and some health. Take `InputMovement` away and the same object becomes scenery.
-
-**A wall**
-
-| Component | What it contributes |
-| --- | --- |
-| `Transform` | Somewhere to be, and a size |
-| `Color` | Something to see |
-| `Collider` (immovable) | A body that holds its ground |
-
-The player and the wall share two thirds of their make-up. The difference between scenery and a character is one or two components, not two different kinds of thing.
-
-Other objects follow the same pattern:
-
-- **A coin:** `Transform` + `Color` + `Collider`
-- **A chasing enemy:** `Transform` + `Color` + `Collider` + `ObjectFollow` + `OnCollisionDamage`
+> Each component adds a new capability to the same gameobject. You don't need to create a different type of object or replace the existing components. Just add what the player needs as your game develops.
 
 ## Groups
 
-A group is a label that classifies an object. Games are full of these classifications already: players, enemies, collectibles, obstacles. A group is where you write that down.
+Groups let you classify gameobjects so components can target a particular set of objects instead of affecting everything.
+
+For example, suppose you have a player, enemies, and coins in your scene. You want the player to take damage when colliding with enemies, but not when collecting coins.
+
+You can assign all enemies to an enemies group and all coins to a coins group.
 
 | Object | Group |
 | --- | --- |
 | Player | `player` |
+| Enemy 1 | `enemies` |
+| Enemy 2 | `enemies` |
 | Coin 1 | `coins` |
 | Coin 2 | `coins` |
-| Coin 3 | `coins` |
 
-Several objects share one group, and the group itself holds nothing. It carries no rules and no behaviour of its own. It is a name.
+> Use meaningful group names. Names like enemies, collectibles, and obstacles make their purpose clear.
 
-What makes it useful is that some components take a group as a setting. `OnCollisionDestroy` asks which groups to destroy, and `OnCollisionDamage` asks which group a damage rule applies to. Naming a group rather than an object means one setting covers every coin in the scene, including the ones you add later.
+## What's next?
 
-- **Choose group names early.** Changing one later means revisiting every component that refers to it.
-- **A setting pointing at an unused group never fires**, and nothing warns you.
-- The default group is `Group`, which is a placeholder worth changing.
-
-## Lifecycle
-
-### While you are editing
-
-| Stage | What happens |
-| --- | --- |
-| **Created** | **Add Object** puts it in the scene with no components |
-| **Composed** | Components are added, and their values apply as you set them |
-| **Adjusted** | Dragging and resizing on the canvas edit its `Transform` |
-| **Duplicated** | **Duplicate** makes a full copy, components and values included, under a new id |
-| **Saved** | **Save** writes it into `scene.json` |
-| **Deleted** | **Delete** removes it from the scene |
-
-There is no apply step. A value is live the moment you commit it, and **Save** is what makes it permanent.
-
-### While the game runs
-
-| Stage | What happens |
-| --- | --- |
-| **Loaded** | **Run** loads the scene, and every object is instantiated with its components |
-| **Simulated** | Each frame, components act and the engine applies the results |
-| **Destroyed** | An object hit by an `OnCollisionDestroy` rule is removed for the rest of that run |
-| **Discarded** | **Stop** ends the run and throws the whole thing away |
-
-**A run never changes your project.** Objects destroyed, health lost, positions moved: none of it is written back. Press Run again and everything is where you left it.
-
-That is what makes a run safe for trying things out.
-
-Next: [Components](./components/), for what each one does and what it needs.
+Gameobjects get their functionality from components. Explore [Components](./components/README.md) to learn what each component does, how to configure it, and how different components work together to build your game.

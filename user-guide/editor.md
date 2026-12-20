@@ -1,101 +1,78 @@
 # The Editor
 
-Where you build the game. It stays open while you play, so you can change something and try it again immediately.
+The editor is where you build and test your game. It brings together everything you need to create a scene, arrange its objects, configure their components, and see how your game looks when running.
 
 ![The LevelCraft editor, with its four regions marked](./images/editor-layout.png)
 
-| | Region | What it is for |
+The editor is divided into four main areas:
+
+| | Region | Purpose |
 | --- | --- | --- |
-| 1 | **Hierarchy** | Every object in the scene |
-| 2 | **Toolbar** | Scene actions, plus Save and Run |
-| 3 | **Workspace** | The canvas you lay the game out on |
-| 4 | **Attributes** | Everything about the selected object |
+| 1 | **Hierarchy** | View and select objects in your scene. |
+| 2 | **Toolbar** | Scene Actions, Save & Run |
+| 3 | **Workspace** | Arrange objects and see how your game is laid out. |
+| 4 | **Attributes** | View and configure the selected object's components. |
 
-Drag the dividers to resize any panel.
+## Working with the scene
 
-## Hierarchy
-
-Every object in the scene, listed by name.
-
-![The Hierarchy panel with the selected object highlighted](./images/hierarchy.png)
-
-1. The **selected** object. Click a row to select it, and the Attributes panel fills with it.
-
-Drag rows to reorder them. The order is for your readability and does not affect the game.
-
-## Workspace
-
-Your game is laid out here.
+The Workspace is where you arrange the objects that make up your game.
 
 ![The workspace, with the game screen, a selected object and the zoom controls marked](./images/workspace.png)
 
-1. The **game screen**. Everything inside this rectangle is what a player sees. The space around it is yours to work in, so you can park objects outside the frame while you build.
-2. A **selected object**, with handles for resizing. Drag the object to move it, drag a handle to resize it.
-3. The **zoom level** and **Fit**, which reframes the game screen when you have scrolled away from it.
+The **outlined rectangle (1)** represents the game screen. Objects inside this area are visible when the game runs. You can also place objects outside it while working on your scene.
 
-Pan by dragging empty canvas, and zoom by scrolling towards the pointer.
+**Select an object (2)** to move or resize it directly on the workspace. Drag the object to change its position, or use its handles to resize it.
 
-> Moving and resizing on the canvas edit that object's `Transform`, so the numbers in Attributes change as you work. Objects without a `Transform` are not drawn at all.
+You can navigate the workspace using the **zoom controls (3)**, or by dragging an empty area to pan and scrolling to zoom towards the pointer. Select Fit to bring the game screen back into view.
 
-## Attributes
+## Selecting and managing objects
 
-Everything about the selected object.
+The Hierarchy lists all the objects in your current scene.
+
+![The Hierarchy panel with the selected object highlighted](./images/hierarchy.png)
+
+Select an object from the list to work with it. Its details will appear in the Attributes panel, where you can view and configure its behaviour.
+
+You can also drag objects in the Hierarchy to change their order. This only affects how they are organized in the editor, not how the game behaves.
+
+Use the toolbar to manage objects:
+
+| | Action | Description |
+| --- | --- | --- |
+| 1 | **Add Object** | Create a new gameobject in the scene. |
+| 2 | **Delete** | Removes the selected gameobject |
+| 3 | **Duplicate** | Create a copy of the selected gameobject, including its components and their values. |
+
+## Configuring objects
+
+The Attributes panel displays the details of the currently selected gameobject.
 
 ![The Attributes panel, with the identity block, a component card and Add component marked](./images/attributes.png)
 
-1. **Name**, **group** and **id**. The name is for you, the group classifies the object, and the id is how other components point at this exact object.
-2. One **card per component**, which is where you configure behaviour.
-3. **Add component**, which lists everything not already on the object.
+Here you can change the object's name and group, and manage its components.
 
-Edits apply as you make them. There is no apply step.
+Each component has its own card containing the settings that control its appearance or behaviour.
 
-- Numbers commit when you leave the field or press `Enter`. `Escape` abandons the edit.
-- Out of range values are clamped rather than rejected, so `900` in a colour channel becomes `255`.
+To add a component, select **Add Component** at the bottom of the panel. The list shows the components available to add to the selected object. Components already attached to it are not shown.
 
-### Component cards
-
-Each component gets a card.
-
-![A component card, with its drag handle, collapse control, remove button and attributes marked](./images/component-card.png)
-
-1. **Drag the handle** to reorder cards, so what you touch often sits on top.
-2. **Collapse** with the chevron, to get long cards out of the way.
-3. **Remove the component** with the bin icon.
-4. The component's **attributes**, which is what you actually set.
-
-Card order is for your convenience only. It does not change how the game behaves.
-
-### Adding a component
-
-![The Add component list, open on an object with no components yet](./images/add-component.png)
-
-1. **Add component** at the bottom of the panel.
-2. The list shows every component **not already on the object**, so it gets shorter as you add them.
-
-See [Components](./components/) for what each one does.
-
-## Toolbar
-
-![The toolbar, with each action marked](./images/toolbar.png)
-
-| | Action | What it does |
-| --- | --- | --- |
-| 1 | **Add Object** | Adds a gameobject to the scene |
-| 2 | **Delete** | Removes the selected object |
-| 3 | **Duplicate** | Copies it, components and values included |
-| 4 | **Save** | Writes the scene to disk |
-| 5 | **Run** | Plays the game |
+For details about individual components and their settings, see the [Components guide](./components/).
 
 ## Running your game
 
-Press **Run**. The game opens in its own window and the editor stays open behind it.
+Once you've arranged your objects and configured their components, you can try your game.
+
+**Click Run in the toolbar to open the game in a separate window**. The editor remains open, so you can return to it, make changes, and run the game again.
 
 ![A game running in the player window](./images/game-running.png)
 
-- **Your project is never touched.** A run works on a throwaway copy of the scene.
-- **Unsaved changes still run**, which is what makes trying something quick.
-- **Stop** in the toolbar, or just close the player window. Either is noticed.
+Running the game uses the current scene, including unsaved changes. Changes made while playing do not modify your project.
 
-> Running does not save. Save when you want a change kept.
+To finish a run, click Stop in the toolbar or close the player window.
 
-Next: [Gameobjects](./gameobjects.md), to build the things your game is made of.
+> Use Save in the toolbar whenever you want to keep your scene changes.
+
+## Next step
+
+Now that you're familiar with the editor, let's start adding objects to your scene.
+
+Continue to [Gameobjects](./gameobjects.md).

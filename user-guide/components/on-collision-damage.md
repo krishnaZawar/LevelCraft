@@ -1,46 +1,39 @@
 # OnCollisionDamage
 
-Reduces the health of objects this one touches, chosen by group. One rule per group, and an object can carry several.
+Damages objects when they collide with this object, based on their group.
 
 ## Attributes
 
 ![The OnCollisionDamage card, with one rule targeting the player group](../images/card-on-collision-damage.png)
 
-Each rule is a block of three settings: the `GROUP` it damages, the `DAMAGE` taken per hit, and the `COOLDOWN (MS)` before that rule can hit the same target again.
+Each rule contains three attributes:
+
+| Attribute | Description |
+| --- | --- |
+| **Group** | Group of objects to damage. |
+| **Damage** | Amount of health removed per hit. |
+| **Cooldown (MS)** | Time between consecutive hits on the same target, in milliseconds. |
 
 ## Configuring it
 
-**Add rule** adds a block, and the cross on a block removes it.
+Use **Add Rule** to add a new damage rule and the cross button to remove one.
+- Each rule must target a **different group**. Duplicate groups are not allowed.
+- `Damage` and `Cooldown` must both be greater than zero.
+- Cooldown prevents objects in contact from taking damage continuously every frame.
 
-- Each rule targets a **different** group. The same group twice is rejected.
-- `Damage` and `Cooldown` both have to be above zero.
-- Cooldown is what stops two objects resting against each other from draining health every frame. Without a sensible one, contact is instantly fatal.
-
-Several rules on one object let it hurt different things by different amounts, for example `player` for 10 and `pets` for 1.
+You can add multiple rules to damage different groups with different amounts. For example, an object could deal 10 damage to the player group and 1 damage to the pets group.
 
 ## Requirements
 
-- **Required:** `Collider` on **this object and on the target**, or there is no collision to react to.
-- **Required:** [`Health`](./health.md) on **the target**. Damage with nothing to reduce does nothing at all.
-- **Optional:** none.
+- **Required:** **[`Collider`](./collider.md) on both this object and the target**. Required for collision detection.
+- **Required:**  **[`Health`](./health.md) on the target**. Determines how much damage the target can take.
 
 ## In practice
 
-**A spike that hurts the player**
+### A spike that hurts the player
 
-| Object | Group | Carries |
-| --- | --- | --- |
-| Player | `player` | `Collider`, `Health` |
-| Spike | `hazards` | `Collider`, `OnCollisionDamage` targeting `player` |
+Add `Collider` and `OnCollisionDamage` to the spike, and `Collider` and `Health` to the player.
 
-Damage `10` with a cooldown of `1000` costs the player ten health a second while they stand on it.
+Configure a rule targeting the player group with Damage set to 10 and Cooldown set to 1000.
 
-**An enemy that chases and hurts**
-
-Add [ObjectFollow](./object-follow.md) to the same enemy, pointed at the player, and the two components together make something that pursues and punishes.
-
-> The most common reason nothing happens is `Health` missing on the target. The rule fires correctly and has nothing to reduce.
-
----
-
-Back to [all components](./README.md).
+The player takes 10 damage once per second while remaining in contact with the spike.

@@ -1,37 +1,27 @@
 # Health
 
-How much damage an object can take.
-
-On its own this is a number nothing reads. It becomes meaningful once something damages it, which means an [OnCollisionDamage](./on-collision-damage.md) rule somewhere pointing at this object's group.
+Stores an object's health.
 
 ## Attributes
 
 ![The Health card, showing a health value of 100](../images/card-health.png)
 
-One number, the amount remaining. It starts at `100`.
+| Attribute | Description |
+| --- | --- |
+| **Health** | Starting amount of health. |
 
 ## Configuring it
 
-Set the starting amount. Damage during a run reduces it from there.
+Set the starting health value for the object.
 
-Health lost while playing belongs to that run. Stop the game and the object is back to its full amount.
+Health decreases during gameplay as the object takes damage. When it reaches zero or below, the object is destroyed.
 
-## Requirements
-
-- **Required:** none. `Health` is valid on any object.
-- **Optional:** an `OnCollisionDamage` rule somewhere that targets this object's group. Without one, nothing will ever reduce it.
+Health changes during gameplay are temporary. When the game is stopped and started again, the object returns to its configured starting value.
 
 ## In practice
 
-Put `Health` on whatever is meant to be hurt, and the damage rule on whatever does the hurting.
+### A player that can take damage
 
-| Object | Carries |
-| --- | --- |
-| Player | `Health`, because it is the thing taking damage |
-| Spike | `OnCollisionDamage` targeting `player` |
+Add `Health` to the player and set its starting value to 100.
 
-A common mistake is to put both on the player. The rule then fires against whatever the player touches, rather than hurting the player.
-
----
-
-Back to [all components](./README.md).
+When the player takes damage during gameplay, its health decreases. The component keeps track of the remaining health throughout the run.

@@ -1,45 +1,35 @@
 # OnCollisionDestroy
 
-Destroys the objects this one touches, chosen by group. This is how a coin disappears when it is collected, or a bullet removes what it hits.
+Destroys objects that collide with this object, based on their group.
 
 ## Attributes
 
 ![The OnCollisionDestroy card, with one group row set to coins](../images/card-on-collision-destroy.png)
 
-A list of groups. Every object in a listed group is destroyed on contact.
+A list of groups whose objects will be destroyed on contact.
 
 ## Configuring it
 
-**Add group** picks from the groups your scene already uses, and the cross removes one. List as many as you need.
+Use Add Group to add a group and the cross button to remove one. Select from the groups already used in your scene.
 
-The rule destroys **the other** object, not the one carrying it. This is the part worth pausing on:
+> The component destroys the other object, not the object carrying it.
 
-> A player carrying `OnCollisionDestroy` set to `coins` **collects** coins. A coin carrying it set to `player` **deletes the player**.
+For example:
+- A player with `OnCollisionDestroy` targeting coins collects coins.
+- A coin with `OnCollisionDestroy` targeting player destroys the player instead.
 
-So put the component on whichever object should survive the contact.
+Add the component to whichever object should survive the collision.
 
 ## Requirements
 
-- **Required:** `Collider` on **this object and on the target**. Without colliders there is no collision, and the rule never fires.
-- **Optional:** none.
+- **Required:** **[`Collider`](./collider.md) on both this object and the target**. Required for collision detection.
 
 ## In practice
 
-**Collectible coins**
+### Collectible coins
 
-| Object | Group | Carries |
-| --- | --- | --- |
-| Player | `player` | `OnCollisionDestroy` set to `coins` |
-| Coin | `coins` | `Collider` |
+Add `OnCollisionDestroy` to the player and configure it to target the coins group.
 
-Every coin in the group disappears on contact, including ones you add later. That is the advantage of naming a group rather than an object.
+Add `Collider` to each coin and assign them to the coins group.
 
-**A bullet that vanishes on impact**
-
-The bullet should be destroyed, so the rule goes on the thing it hits, targeting the `bullets` group.
-
-> A rule pointing at a group no object uses never fires, and nothing warns you. Check the spelling of the group name first when nothing happens.
-
----
-
-Back to [all components](./README.md).
+When the player touches a coin, the coin is destroyed. Any new objects assigned to the same group will also be collected on contact.
