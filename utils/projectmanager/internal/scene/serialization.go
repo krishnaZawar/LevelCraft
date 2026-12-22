@@ -21,6 +21,7 @@ func BuildGamesceneFromDetails(
 	}
 
 	gameobjects := map[string]*gameobject.Gameobject{}
+	order := []string{}
 	for _, objData := range details {
 		_, found := gameobjects[objData.Id]
 		if found {
@@ -32,9 +33,13 @@ func BuildGamesceneFromDetails(
 			return nil, err
 		}
 		gameobjects[objData.Id] = obj
+		order = append(order, objData.Id)
 	}
+	// the file's order is the scene's order, so reopening a project lays the
+	// objects out the way they were saved
 	gamescene := &GameScene{
 		Gameobjects: gameobjects,
+		Order:       order,
 	}
 
 	return gamescene, nil
@@ -47,7 +52,7 @@ func BuildDetailsFromGamescene(scene *GameScene) ([]byte, error) {
 	}
 	gameobjects := []gameobject.GameobjectDetails{}
 
-	for _, obj := range scene.Gameobjects {
+	for _, obj := range scene.ObjectsInOrder() {
 		gameobjects = append(gameobjects, obj.GetGameobjectDetails())
 	}
 
