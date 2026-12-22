@@ -1,15 +1,25 @@
 package executor
 
 import (
+	"os"
+
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/base"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/entity"
+	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/gamelog"
 )
 
 // starts the builder backend for the game scene at scenePath
 // The scene is a CLI arg and never reloaded: one scene per process
-func StartBuilderBackend(scenePath string) (*entity.Process, error) {
+//
+// logs, when given, collects the run's user-facing diagnostics on their way
+// to the terminal so the editor's console can show them.
+func StartBuilderBackend(scenePath string, logs *gamelog.Store) (*entity.Process, error) {
 	return startAndWaitHealthy(base.Process_BuilderBackend, func() entity.CommandConfig {
-		return builderBackendConfig(getRandomPort(), scenePath)
+		comm := builderBackendConfig(getRandomPort(), scenePath)
+		if logs != nil {
+			comm.Stdout = gamelog.NewWriter(os.Stdout, logs)
+		}
+		return comm
 	}, base.BackendStartupTimeout)
 }
 

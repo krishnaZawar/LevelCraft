@@ -2,6 +2,7 @@ package entity
 
 import (
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 )
@@ -36,4 +37,7 @@ type CommandConfig struct {
 	Args []string // args passed to the executable
 	Port string   // port on which the process should listen for health check
 	Env  []string // extra env vars, added on top of the parent's environment
+	// where the process's stdout goes. Left nil it is the orchestrator's own
+	// stdout; the builder backend sets it so its logs can also be captured.
+	Stdout io.Writer
 }

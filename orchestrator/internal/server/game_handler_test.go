@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/entity"
+	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/gamelog"
 )
 
 // records what the handlers asked for, so the control API can be tested
@@ -22,6 +23,7 @@ type fakeController struct {
 	runErr     error
 	stopCalled bool
 	running    bool
+	logs       *gamelog.Store
 }
 
 func (f *fakeController) RunGame(scenePath string) error {
@@ -36,6 +38,13 @@ func (f *fakeController) StopGame() {
 
 func (f *fakeController) IsGameRunning() bool {
 	return f.running
+}
+
+func (f *fakeController) GameLogs() *gamelog.Store {
+	if f.logs == nil {
+		f.logs = gamelog.NewStore()
+	}
+	return f.logs
 }
 
 func newTestApp(controller GameController) *fiber.App {
