@@ -13,41 +13,9 @@ import {
   getGameState,
   type GameState
 } from '../api/gameApi'
+import { componentNamesInOrder, moveWithin, syncComponentOrder, syncOrder } from './order'
 
-// Keeps the Hierarchy's manual drag-reorder in sync with whatever ids
-// actually exist right now — editor/backend has no persisted order field,
-// so this is session-only and just needs to never go stale after an
-// add/delete/reload: drop ids that no longer exist, append any new ones.
-function syncOrder(order: string[], gameObjects: GameState): string[] {
-  const ids = new Set(Object.keys(gameObjects))
-  const kept = order.filter((id) => ids.has(id))
-  const missing = Object.keys(gameObjects).filter((id) => !kept.includes(id))
-  return [...kept, ...missing]
-}
-
-// Drop-to-reorder, shared by the Hierarchy's objects and the Attributes
-// panel's components. Dragging forward drops after the target and backward
-// drops before it, so dropping onto the next sibling actually moves.
-function moveWithin(order: string[], draggedId: string, targetId: string): string[] {
-  const draggedFrom = order.indexOf(draggedId)
-  const targetFrom = order.indexOf(targetId)
-  if (draggedFrom === -1 || targetFrom === -1 || draggedId === targetId) return order
-
-  const next = order.filter((id) => id !== draggedId)
-  let insertAt = next.indexOf(targetId)
-  if (draggedFrom < targetFrom) insertAt += 1
-  next.splice(insertAt, 0, draggedId)
-  return next
-}
-
-// The order components are shown in for one object, so a user can float the
-// ones they touch often to the top. Session-only, like the Hierarchy's order:
-// the backend stores components in a map and has no order of its own.
-export function componentNamesInOrder(order: string[] | undefined, attached: string[]): string[] {
-  if (!order) return attached
-  const kept = order.filter((name) => attached.includes(name))
-  return [...kept, ...attached.filter((name) => !kept.includes(name))]
-}
+export { componentNamesInOrder, syncComponentOrder } from './order'
 
 interface EditorStoreState {
   gameObjects: GameState
@@ -115,6 +83,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
       set((state) => ({
         gameObjects: gameState,
         objectOrder: syncOrder(state.objectOrder, gameState),
+        componentOrder: syncComponentOrder(state.componentOrder, gameState),
         isLoading: false
       }))
     } catch (err) {
@@ -166,11 +135,15 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   addGameobject: async () => {
     try {
       const { objectDetails } = await apiAddGameobject()
-      set((state) => ({
-        gameObjects: { ...state.gameObjects, [objectDetails.id]: objectDetails },
-        objectOrder: [...state.objectOrder, objectDetails.id],
-        selectedObjectId: objectDetails.id
-      }))
+      set((state) => {
+        const gameObjects = { ...state.gameObjects, [objectDetails.id]: objectDetails }
+        return {
+          gameObjects,
+          objectOrder: [...state.objectOrder, objectDetails.id],
+          componentOrder: syncComponentOrder(state.componentOrder, gameObjects),
+          selectedObjectId: objectDetails.id
+        }
+      })
     } catch (err) {
       toast.error("Couldn't add object", { description: (err as Error).message })
     }
@@ -185,9 +158,11 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
         const order = [...state.objectOrder]
         const sourceAt = order.indexOf(objectId)
         order.splice(sourceAt === -1 ? order.length : sourceAt + 1, 0, objectDetails.id)
+        const gameObjects = { ...state.gameObjects, [objectDetails.id]: objectDetails }
         return {
-          gameObjects: { ...state.gameObjects, [objectDetails.id]: objectDetails },
+          gameObjects,
           objectOrder: order,
+          componentOrder: syncComponentOrder(state.componentOrder, gameObjects),
           selectedObjectId: objectDetails.id
         }
       })
@@ -227,7 +202,13 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
     }))
     try {
       const { objectDetails } = await apiUpdateGameobject(objectId, metadata)
-      set((state) => ({ gameObjects: { ...state.gameObjects, [objectId]: objectDetails } }))
+      set((state) => {
+        const gameObjects = { ...state.gameObjects, [objectId]: objectDetails }
+        return {
+          gameObjects,
+          componentOrder: syncComponentOrder(state.componentOrder, gameObjects)
+        }
+      })
     } catch (err) {
       set((state) => ({ gameObjects: { ...state.gameObjects, [objectId]: previous } }))
       toast.error("Couldn't update the object", { description: (err as Error).message })
@@ -237,7 +218,13 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   addComponent: async (objectId, componentName) => {
     try {
       const { objectDetails } = await apiAddComponent(objectId, componentName)
-      set((state) => ({ gameObjects: { ...state.gameObjects, [objectId]: objectDetails } }))
+      set((state) => {
+        const gameObjects = { ...state.gameObjects, [objectId]: objectDetails }
+        return {
+          gameObjects,
+          componentOrder: syncComponentOrder(state.componentOrder, gameObjects)
+        }
+      })
     } catch (err) {
       toast.error(`Couldn't add ${componentName}`, { description: (err as Error).message })
     }
@@ -246,7 +233,13 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   deleteComponent: async (objectId, componentName) => {
     try {
       const { objectDetails } = await apiDeleteComponent(objectId, componentName)
-      set((state) => ({ gameObjects: { ...state.gameObjects, [objectId]: objectDetails } }))
+      set((state) => {
+        const gameObjects = { ...state.gameObjects, [objectId]: objectDetails }
+        return {
+          gameObjects,
+          componentOrder: syncComponentOrder(state.componentOrder, gameObjects)
+        }
+      })
     } catch (err) {
       toast.error(`Couldn't remove ${componentName}`, { description: (err as Error).message })
     }
@@ -273,7 +266,13 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
     }
     try {
       const { objectDetails } = await apiUpdateComponent(objectId, componentName, details)
-      set((state) => ({ gameObjects: { ...state.gameObjects, [objectId]: objectDetails } }))
+      set((state) => {
+        const gameObjects = { ...state.gameObjects, [objectId]: objectDetails }
+        return {
+          gameObjects,
+          componentOrder: syncComponentOrder(state.componentOrder, gameObjects)
+        }
+      })
     } catch (err) {
       set((state) => ({
         gameObjects: previous ? { ...state.gameObjects, [objectId]: previous } : state.gameObjects
