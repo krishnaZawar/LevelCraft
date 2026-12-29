@@ -5,9 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/krishnaZawar/LevelCraft/utils/component"
+	"github.com/krishnaZawar/LevelCraft/utils/gameobject"
 	"github.com/krishnaZawar/LevelCraft/utils/input"
+	"github.com/krishnaZawar/LevelCraft/utils/projectmanager/internal/scene"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,110 +19,128 @@ func setupFileBasedProject(t *testing.T) (*FileBasedProject, string) {
 	t.Helper()
 
 	root := t.TempDir()
-	return NewFileBasedProject(root, component.NewComponentRegistry(&input.InputMapping{})), root
+	registry := component.NewComponentRegistry(&input.InputMapping{})
+
+	return NewFileBasedProject(root, registry), root
+}
+
+func writeProjectMetadata(t *testing.T, root string, details ProjectDetails) {
+	t.Helper()
+
+	metadataPath := filepath.Join(root, projectMetadataFolder)
+	require.NoError(t, os.MkdirAll(metadataPath, 0750))
+
+	data, err := json.Marshal(details)
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(
+		filepath.Join(metadataPath, projectMetadataFile),
+		data,
+		0600,
+	))
 }
 
 func TestFileBasedProject_InitializeProject(t *testing.T) {
-	project, root := setupFileBasedProject(t)
+	t.Run("creates project structure", func(t *testing.T) {
+		project, root := setupFileBasedProject(t)
 
-	if err := project.InitializeProject("Test Project"); err != nil {
-		t.Fatalf("InitializeProject() error = %v", err)
-	}
+		err := project.InitializeProject("Test Project")
 
-	sceneData, err := os.ReadFile(filepath.Join(root, GameFile)) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-	if err != nil {
-		t.Fatalf("failed to read scene file: %v", err)
-	}
+		require.NoError(t, err)
 
-	if string(sceneData) != "[]" {
-		t.Errorf("scene content = %q, want %q", sceneData, "[]")
-	}
+		// Verify metadata folder.
+		metadataPath := filepath.Join(root, projectMetadataFolder)
+		info, err := os.Stat(metadataPath)
+		require.NoError(t, err)
+		assert.True(t, info.IsDir())
 
-	projectData, err := os.ReadFile(filepath.Join(root, projectFile)) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-	if err != nil {
-		t.Fatalf("failed to read project file: %v", err)
-	}
+		// Verify project metadata.
+		projectData, err := os.ReadFile( // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
+			filepath.Join(metadataPath, projectMetadataFile),
+		)
+		require.NoError(t, err)
 
-	var details ProjectDetails
-	if err := json.Unmarshal(projectData, &details); err != nil {
-		t.Fatalf("failed to unmarshal project details: %v", err)
-	}
+		var details ProjectDetails
+		require.NoError(t, json.Unmarshal(projectData, &details))
 
-	if details.ID == "" {
-		t.Error("project ID should not be empty")
-	}
+		assert.NotEmpty(t, details.ID)
+		assert.Equal(t, "Test Project", details.Name)
+		assert.Equal(t, 1, details.SchemaVersion)
+		assert.False(t, details.CreatedAt.IsZero())
 
-	if details.Name != "Test Project" {
-		t.Errorf("project name = %q, want %q", details.Name, "Test Project")
-	}
+		// Verify scenes folder.
+		scenePath := filepath.Join(root, projectScenesFolder)
+		info, err = os.Stat(scenePath)
+		require.NoError(t, err)
+		assert.True(t, info.IsDir())
 
-	if details.SchemaVersion != 1 {
-		t.Errorf("schema version = %d, want 1", details.SchemaVersion)
-	}
+		// Verify default scene.
+		sceneData, err := os.ReadFile( // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
+			filepath.Join(scenePath, scene.GameFile),
+		)
+		require.NoError(t, err)
 
-	if details.CreatedAt.IsZero() {
-		t.Error("CreatedAt should not be zero")
-	}
+		var sceneDetails sceneJSONForTest
+		require.NoError(t, json.Unmarshal(sceneData, &sceneDetails))
 
-	if details.LastOpenedAt.IsZero() {
-		t.Error("LastOpenedAt should not be zero")
-	}
+		assert.NotEmpty(t, sceneDetails.ID)
+		assert.Equal(t, "game-scene", sceneDetails.Name)
+		assert.Empty(t, sceneDetails.Gameobjects)
+		assert.False(t, sceneDetails.CreatedAt.IsZero())
+		assert.False(t, sceneDetails.UpdatedAt.IsZero())
+	})
 
-	if !details.CreatedAt.Equal(details.LastOpenedAt) {
-		t.Error("CreatedAt and LastOpenedAt should be equal during initialization")
-	}
-}
+	t.Run("returns error when metadata folder already exists", func(t *testing.T) {
+		project, root := setupFileBasedProject(t)
 
-func TestFileBasedProject_ListScenes(t *testing.T) {
-	tests := []struct {
-		name       string
-		setup      func(t *testing.T, root string)
-		wantErr    bool
-		wantScenes int
-	}{
-		{
-			name: "scene exists",
-			setup: func(t *testing.T, root string) {
-				t.Helper()
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-					t.Fatal(err)
-				}
-			},
-			wantScenes: 1,
-		},
-		{
-			name:    "scene missing",
-			setup:   func(t *testing.T, root string) {},
-			wantErr: true,
-		},
-	}
+		require.NoError(t, os.Mkdir(
+			filepath.Join(root, projectMetadataFolder),
+			0750,
+		))
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			project, root := setupFileBasedProject(t)
-			tt.setup(t, root)
+		err := project.InitializeProject("Test Project")
 
-			resp, err := project.ListScenes()
+		require.Error(t, err)
+	})
 
-			if tt.wantErr {
-				require.Error(t, err)
-				return
-			}
+	t.Run("returns error when scene folder already exists", func(t *testing.T) {
+		project, root := setupFileBasedProject(t)
+
+		require.NoError(t, os.Mkdir(
+			filepath.Join(root, projectScenesFolder),
+			0750,
+		))
+
+		err := project.InitializeProject("Test Project")
+
+		require.Error(t, err)
+	})
+
+	t.Run("creates unique project IDs", func(t *testing.T) {
+		project1, root1 := setupFileBasedProject(t)
+		project2, root2 := setupFileBasedProject(t)
+
+		require.NoError(t, project1.InitializeProject("Project 1"))
+		require.NoError(t, project2.InitializeProject("Project 2"))
+
+		readDetails := func(root string) ProjectDetails {
+			data, err := os.ReadFile( // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
+				filepath.Join(root, projectMetadataFolder, projectMetadataFile),
+			)
 			require.NoError(t, err)
 
-			if len(resp.Scenes) != tt.wantScenes {
-				t.Fatalf("scene count = %d, want %d", len(resp.Scenes), tt.wantScenes)
-			}
+			var details ProjectDetails
+			require.NoError(t, json.Unmarshal(data, &details))
+			return details
+		}
 
-			if resp.Scenes[0].Name != "scene" {
-				t.Errorf("scene name = %q, want %q", resp.Scenes[0].Name, "scene")
-			}
+		details1 := readDetails(root1)
+		details2 := readDetails(root2)
 
-			if resp.Scenes[0].Parent != "" {
-				t.Errorf("scene parent = %q, want empty", resp.Scenes[0].Parent)
-			}
-		})
-	}
+		assert.NotEmpty(t, details1.ID)
+		assert.NotEmpty(t, details2.ID)
+		assert.NotEqual(t, details1.ID, details2.ID)
+	})
 }
 
 func TestFileBasedProject_ValidateProject(t *testing.T) {
@@ -132,19 +154,48 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 			setup: func(t *testing.T, root string) {
 				t.Helper()
 
-				project := NewFileBasedProject(root, nil)
-				if err := project.InitializeProject("Test Project"); err != nil {
-					t.Fatal(err)
-				}
+				project := NewFileBasedProject(
+					root,
+					component.NewComponentRegistry(&input.InputMapping{}),
+				)
+
+				require.NoError(t, project.InitializeProject("Test Project"))
 			},
 		},
 		{
-			name: "project metadata missing",
+			name: "project metadata folder missing",
 			setup: func(t *testing.T, root string) {
 				t.Helper()
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-					t.Fatal(err)
-				}
+
+				require.NoError(t, os.Mkdir(
+					filepath.Join(root, projectScenesFolder),
+					0750,
+				))
+			},
+			wantErr: true,
+		},
+		{
+			name: "project metadata folder is a file",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
+
+				require.NoError(t, os.WriteFile(
+					filepath.Join(root, projectMetadataFolder),
+					[]byte("not a directory"),
+					0600,
+				))
+			},
+			wantErr: true,
+		},
+		{
+			name: "project metadata file missing",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
+
+				require.NoError(t, os.Mkdir(
+					filepath.Join(root, projectMetadataFolder),
+					0750,
+				))
 			},
 			wantErr: true,
 		},
@@ -153,13 +204,30 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 			setup: func(t *testing.T, root string) {
 				t.Helper()
 
-				if err := os.WriteFile(filepath.Join(root, projectFile), []byte("{invalid json"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-					t.Fatal(err)
-				}
+				require.NoError(t, os.Mkdir(
+					filepath.Join(root, projectMetadataFolder),
+					0750,
+				))
 
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-					t.Fatal(err)
-				}
+				require.NoError(t, os.WriteFile(
+					filepath.Join(root, projectMetadataFolder, projectMetadataFile),
+					[]byte("{invalid json"),
+					0600,
+				))
+			},
+			wantErr: true,
+		},
+		{
+			name: "scene folder missing",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
+
+				writeProjectMetadata(t, root, ProjectDetails{
+					ID:            "test-id",
+					Name:          "Test Project",
+					SchemaVersion: 1,
+					CreatedAt:     time.Now(),
+				})
 			},
 			wantErr: true,
 		},
@@ -168,20 +236,56 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 			setup: func(t *testing.T, root string) {
 				t.Helper()
 
-				details := ProjectDetails{
+				writeProjectMetadata(t, root, ProjectDetails{
 					ID:            "test-id",
 					Name:          "Test Project",
 					SchemaVersion: 1,
-				}
+					CreatedAt:     time.Now(),
+				})
 
-				data, err := json.Marshal(details)
-				if err != nil {
-					t.Fatal(err)
-				}
+				require.NoError(t, os.Mkdir(
+					filepath.Join(root, projectScenesFolder),
+					0750,
+				))
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid metadata but malformed scene JSON",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
 
-				if err := os.WriteFile(filepath.Join(root, projectFile), data, 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-					t.Fatal(err)
-				}
+				writeProjectMetadata(t, root, ProjectDetails{
+					ID:            "test-id",
+					Name:          "Test Project",
+					SchemaVersion: 1,
+					CreatedAt:     time.Now(),
+				})
+
+				scenePath := filepath.Join(root, projectScenesFolder)
+				require.NoError(t, os.Mkdir(scenePath, 0750))
+
+				require.NoError(t, os.WriteFile(
+					filepath.Join(scenePath, scene.GameFile),
+					[]byte("{invalid json"),
+					0600,
+				))
+			},
+		},
+		{
+			name: "metadata file is a directory",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
+
+				require.NoError(t, os.Mkdir(
+					filepath.Join(root, projectMetadataFolder),
+					0750,
+				))
+
+				require.NoError(t, os.Mkdir(
+					filepath.Join(root, projectMetadataFolder, projectMetadataFile),
+					0750,
+				))
 			},
 			wantErr: true,
 		},
@@ -190,6 +294,7 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			project, root := setupFileBasedProject(t)
+
 			tt.setup(t, root)
 
 			err := project.ValidateProject()
@@ -198,79 +303,17 @@ func TestFileBasedProject_ValidateProject(t *testing.T) {
 				require.Error(t, err)
 				return
 			}
+
 			require.NoError(t, err)
 		})
 	}
 }
 
-func TestFileBasedProject_LoadGameSceneByParentAndName(t *testing.T) {
-	tests := []struct {
-		name    string
-		setup   func(t *testing.T, root string)
-		wantErr bool
-	}{
-		{
-			name: "load empty scene",
-			setup: func(t *testing.T, root string) {
-				t.Helper()
-				if err := os.WriteFile(filepath.Join(root, GameFile), []byte("[]"), 0600); err != nil { // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-					t.Fatal(err)
-				}
-			},
-		},
-		{
-			name:    "scene missing",
-			setup:   func(t *testing.T, root string) {},
-			wantErr: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			project, root := setupFileBasedProject(t)
-			tt.setup(t, root)
-
-			gameScene, err := project.LoadGameSceneByParentAndName("", "scene")
-
-			if tt.wantErr {
-				require.Error(t, err)
-				return
-			}
-			require.NoError(t, err)
-
-			if gameScene == nil {
-				t.Fatal("expected a game scene, got nil")
-			}
-		})
-	}
-}
-
-func TestFileBasedProject_SaveAndLoadGameScene(t *testing.T) {
-	project, root := setupFileBasedProject(t)
-
-	if err := project.InitializeProject("Test Project"); err != nil {
-		t.Fatalf("InitializeProject() error = %v", err)
-	}
-
-	gameScene, err := project.LoadGameSceneByParentAndName("", "scene")
-	if err != nil {
-		t.Fatalf("LoadGameSceneByParentAndName() error = %v", err)
-	}
-
-	if err := project.SaveGameSceneByParentAndName("", "scene", gameScene); err != nil {
-		t.Fatalf("SaveGameSceneByParentAndName() error = %v", err)
-	}
-
-	loadedScene, err := project.LoadGameSceneByParentAndName("", "scene")
-	if err != nil {
-		t.Fatalf("failed to load saved scene: %v", err)
-	}
-
-	if loadedScene == nil {
-		t.Fatal("expected a loaded scene, got nil")
-	}
-
-	if _, err := os.Stat(filepath.Join(root, GameFile)); err != nil {
-		t.Fatalf("scene file does not exist after save: %v", err)
-	}
+// Local representation used only to inspect the persisted scene JSON.
+type sceneJSONForTest struct {
+	ID          string                         `json:"id"`
+	Name        string                         `json:"name"`
+	CreatedAt   time.Time                      `json:"createdAt"`
+	UpdatedAt   time.Time                      `json:"updatedAt"`
+	Gameobjects []gameobject.GameobjectDetails `json:"gameobjects"`
 }
