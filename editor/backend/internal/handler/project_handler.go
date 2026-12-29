@@ -137,7 +137,7 @@ func PrepareProjectRunHandler(ctx *fiber.Ctx) error {
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to prepare project run"))
 	}
 
-	err = proj.SaveGameSceneByParentAndName("", projectmanager.GameFile, &scene)
+	err = proj.GetSceneManager().Save(&scene)
 	if err != nil {
 		cleanup()
 		ls.ErrorWith(err).Msg("failed to save the updated game state")
