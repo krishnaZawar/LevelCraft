@@ -273,7 +273,7 @@ function Home(): React.JSX.Element {
               <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-0.5">
                   {projects.map((project) => (
-                    <ProjectRow key={project.id} project={project} />
+                    <ProjectRow key={project.path} project={project} />
                   ))}
                 </div>
               </ScrollArea>
