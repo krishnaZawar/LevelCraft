@@ -84,3 +84,12 @@ func (s *Store) Subscribe() (<-chan Entry, func()) {
 		}
 	}
 }
+
+// The run's logs are process-wide: one stdin, one console. Kept here so the
+// reader goroutine and the request handlers address the same buffer without
+// threading it through the router.
+var current = NewStore()
+
+func Get() *Store {
+	return current
+}

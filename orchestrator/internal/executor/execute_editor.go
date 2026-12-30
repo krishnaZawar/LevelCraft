@@ -1,14 +1,22 @@
 package executor
 
 import (
+	"io"
+
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/base"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/entity"
 )
 
 // starts the editor backend
-func StartEditorBackend() (*entity.Process, error) {
+//
+// userLogs, when given, becomes the process's stdin: the read end of the
+// pipe a builder writes its user-facing diagnostics to. The editor reads
+// that stream itself and serves it to its console.
+func StartEditorBackend(userLogs io.Reader) (*entity.Process, error) {
 	return startAndWaitHealthy(base.Process_EditorBackend, func() entity.CommandConfig {
-		return editorBackendConfig(getRandomPort())
+		comm := editorBackendConfig(getRandomPort())
+		comm.Stdin = userLogs
+		return comm
 	}, base.BackendStartupTimeout)
 }
 

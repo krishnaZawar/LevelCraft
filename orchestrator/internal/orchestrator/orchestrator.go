@@ -3,13 +3,13 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/base"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/entity"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/executor"
-	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/gamelog"
 	"github.com/krishnaZawar/LevelCraft/orchestrator/internal/server"
 	"github.com/krishnaZawar/LevelCraft/utils/logger"
 )
@@ -49,14 +49,17 @@ type Orchestrator struct {
 	// process name -> process. Guarded by mu: the monitor loop reads it while
 	// the control API's handlers mutate it from the HTTP server's goroutines
 	processes map[string]*entity.Process
-	// the current run's user-facing logs, served to the editor's console
-	logs *gamelog.Store
+	// The two ends of the pipe carrying a run's user-facing logs from the
+	// builder to the editor. The orchestrator owns the plumbing because it
+	// owns process creation, but it never reads or writes it: the bytes go
+	// from one child's stdout to the other's stdin.
+	userLogsReader *os.File
+	userLogsWriter *os.File
 }
 
 func NewOrchestrator() *Orchestrator {
 	return &Orchestrator{
 		processes: make(map[string]*entity.Process),
-		logs:      gamelog.NewStore(),
 	}
 }
 
@@ -111,7 +114,19 @@ func (o *Orchestrator) start() error {
 	}
 	ls.Info().Msgf("orchestrator control API listening on %s", orchestratorURI)
 
-	if err := o.runProcess(executor.StartEditorBackend); err != nil {
+	// Laid before the editor starts, since it is the editor's stdin. The
+	// orchestrator holds the write end for the life of the application, so
+	// a run ending does not close the editor's stdin and the same pipe
+	// serves every run after it.
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	o.userLogsReader, o.userLogsWriter = reader, writer
+
+	if err := o.runProcess(func() (*entity.Process, error) {
+		return executor.StartEditorBackend(o.userLogsReader)
+	}); err != nil {
 		return err
 	}
 
@@ -135,11 +150,8 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 		return ErrGameAlreadyRunning
 	}
 
-	// each run starts with an empty console rather than the last run's logs
-	o.logs.Reset()
-
 	if err := o.runProcess(func() (*entity.Process, error) {
-		return executor.StartBuilderBackend(projectPath, o.logs)
+		return executor.StartBuilderBackend(projectPath, o.userLogsWriter)
 	}); err != nil {
 		o.StopGame()
 		return err
@@ -161,11 +173,6 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 
 	ls.Info().Msgf("game run started for project %s", projectPath)
 	return nil
-}
-
-// GameLogs exposes the current run's user-facing logs
-func (o *Orchestrator) GameLogs() *gamelog.Store {
-	return o.logs
 }
 
 // StopGame stops every process belonging to the current game run

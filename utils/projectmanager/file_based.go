@@ -90,7 +90,7 @@ func (fbpm *FileBasedProjectManager) DuplicateProject(path string, name string, 
 
 	newProjectPath := filepath.Join(path, name)
 
-	scenes, err := proj.ListScenes()
+	scene, err := proj.GetSceneManager().Load()
 	if err != nil {
 		delErr := fbpm.DeleteProject(newProjectPath)
 		if delErr != nil {
@@ -99,23 +99,13 @@ func (fbpm *FileBasedProjectManager) DuplicateProject(path string, name string, 
 		return nil, err
 	}
 
-	for _, scene := range scenes.Scenes {
-		gameScene, err := proj.LoadGameSceneByParentAndName(scene.Parent, scene.Name)
-		if err != nil {
-			delErr := fbpm.DeleteProject(newProjectPath)
-			if delErr != nil {
-				return nil, fmt.Errorf("duplication and cleanup both failed: cleanupErr: %w duplicationErr: %w", delErr, err)
-			}
-			return nil, err
+	err = newProj.GetSceneManager().Save(scene)
+	if err != nil {
+		delErr := fbpm.DeleteProject(newProjectPath)
+		if delErr != nil {
+			return nil, fmt.Errorf("duplication and cleanup both failed: cleanupErr: %w duplicationErr: %w", delErr, err)
 		}
-		err = newProj.SaveGameSceneByParentAndName(scene.Parent, scene.Name, gameScene)
-		if err != nil {
-			delErr := fbpm.DeleteProject(newProjectPath)
-			if delErr != nil {
-				return nil, fmt.Errorf("duplication and cleanup both failed: cleanupErr: %w duplicationErr: %w", delErr, err)
-			}
-			return nil, err
-		}
+		return nil, err
 	}
 
 	return newProj, nil

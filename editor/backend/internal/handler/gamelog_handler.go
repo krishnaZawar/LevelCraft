@@ -1,4 +1,4 @@
-package server
+package handler
 
 import (
 	"bufio"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamelog"
 	"github.com/valyala/fasthttp"
 )
 
@@ -16,18 +17,19 @@ import (
 // from closing a connection they think has gone idle.
 var heartbeatInterval = 15 * time.Second
 
-// HandleGameLogs streams the current run's user-facing logs to the editor as
-// Server-Sent Events.
+// HandleGameLogs streams the running game's user-facing logs as Server-Sent
+// Events.
 //
-// Everything already buffered is replayed first, so a console opened partway
-// through a run, or reopened after the panel was closed, still shows what it
-// missed. New entries follow on the same connection.
-func (h *GameHandler) HandleGameLogs(ctx *fiber.Ctx) error {
+// The logs reach this process through its own stdin, which the orchestrator
+// connected to the builder's stdout when it spawned the run. Everything
+// already buffered is replayed first, so a console opened partway through a
+// run, or reopened after the panel was closed, still shows what it missed.
+func HandleGameLogs(ctx *fiber.Ctx) error {
 	ctx.Set(fiber.HeaderContentType, "text/event-stream")
 	ctx.Set(fiber.HeaderCacheControl, "no-cache")
 	ctx.Set(fiber.HeaderConnection, "keep-alive")
 
-	store := h.controller.GameLogs()
+	store := gamelog.Get()
 	replay := store.Snapshot()
 	entries, unsubscribe := store.Subscribe()
 
@@ -39,8 +41,8 @@ func (h *GameHandler) HandleGameLogs(ctx *fiber.Ctx) error {
 				return
 			}
 		}
-		// The editor can tell replay from live, so it knows the console is
-		// caught up rather than still filling.
+		// The console can tell replay from live, so it knows it is caught up
+		// rather than still filling.
 		if !writeNamedEvent(w, "ready", "{}") {
 			return
 		}
@@ -87,7 +89,7 @@ func writeRaw(w *bufio.Writer, payload string) bool {
 	if _, err := w.WriteString(payload); err != nil {
 		return false
 	}
-	// Flush fails once the editor disconnects, which is how this goroutine
+	// Flush fails once the console disconnects, which is how this goroutine
 	// learns to stop and release its subscription.
 	return w.Flush() == nil
 }

@@ -19,8 +19,4 @@ type ProjectManager interface {
 
 type Project = project.Project
 
-const (
-	GameFile = project.GameFile
-)
-
 type GameScene = scene.GameScene

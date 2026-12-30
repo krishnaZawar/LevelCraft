@@ -2,6 +2,7 @@ package project
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -12,9 +13,11 @@ import (
 )
 
 const (
-	// hardcoded today, will be updated after project structure updates
-	GameFile    = "scene.json"
-	projectFile = "project.json"
+	// root level folders that separate the details based on resource types
+	projectMetadataFolder = ".levelcraft"
+	projectScenesFolder   = "scenes"
+
+	projectMetadataFile = "project.json"
 )
 
 // Project Handle to manage file based desktop projects
@@ -33,67 +36,55 @@ func NewFileBasedProject(
 	}
 }
 
-func (fbp *FileBasedProject) ListScenes() (*ListSceneResp, error) {
-	gamePath := filepath.Join(fbp.projectRoot, GameFile)
-	_, err := os.Stat(gamePath)
-	if err != nil {
-		return nil, err
-	}
-
-	return &ListSceneResp{
-		Scenes: []SceneDetails{
-			{
-				Name:   "scene",
-				Parent: "",
-			},
-		},
-	}, nil
-}
-
-func (fbp *FileBasedProject) LoadGameSceneByParentAndName(parent string, name string) (*scene.GameScene, error) {
-	gamePath := filepath.Join(fbp.projectRoot, GameFile)
-	data, err := os.ReadFile(gamePath) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
-	if err != nil {
-		return nil, err
-	}
-
-	return scene.BuildGamesceneFromDetails(data, fbp.compRegistry)
-}
-
-func (fbp *FileBasedProject) SaveGameSceneByParentAndName(parent string, name string, updatedScene *scene.GameScene) error {
-	data, err := scene.BuildDetailsFromGamescene(updatedScene)
-	if err != nil {
-		return err
-	}
-	gamePath := filepath.Join(fbp.projectRoot, GameFile)
-
-	return os.WriteFile(gamePath, data, 0644) // #nosec G304 G306 -- Path is constructed from validated project data; permissions intentionally allow shared project access.
-}
-
 func (fbp *FileBasedProject) InitializeProject(name string) error {
-	gamePath := filepath.Join(fbp.projectRoot, GameFile)
-	err := os.WriteFile(gamePath, []byte(`[]`), 0644) // #nosec G306 -- Project files are intentionally group/world-readable to support shared project access.
-	if err != nil {
+	// create the project metadata folder
+	projectMetadataFolderPath := fbp.getProjectMetadataFolderPath()
+	if err := os.Mkdir(projectMetadataFolderPath, 0750); err != nil {
 		return err
 	}
+
+	// write the project metadata
 	now := time.Now()
 	projectDetails := ProjectDetails{
 		ID:            uuid.NewString(),
 		Name:          name,
 		SchemaVersion: 1,
 		CreatedAt:     now,
-		LastOpenedAt:  now,
 	}
 	projectData, err := json.Marshal(projectDetails)
 	if err != nil {
 		return err
 	}
-	projectFilePath := filepath.Join(fbp.projectRoot, projectFile)
-	return os.WriteFile(projectFilePath, projectData, 0644) // #nosec G306 -- Project files are intentionally group/world-readable to support shared project access.
+	projectFilePath := filepath.Join(projectMetadataFolderPath, projectMetadataFile)
+	err = os.WriteFile(projectFilePath, projectData, 0644) // #nosec G306 -- Project files are intentionally group/world-readable to support shared project access.
+	if err != nil {
+		return err
+	}
+
+	// create the scenes folder
+	sceneFolderPath := fbp.getSceneFolderPath()
+	if err := os.Mkdir(sceneFolderPath, 0750); err != nil {
+		return err
+	}
+	// initialize the game scenes for the project
+	sceneManager := fbp.GetSceneManager()
+	_, err = sceneManager.Create()
+	return err
 }
 
 func (fbp *FileBasedProject) ValidateProject() error {
-	projectFilePath := filepath.Join(fbp.projectRoot, projectFile)
+	// validate project metadata folder exists
+	projectMetadataFolderPath := fbp.getProjectMetadataFolderPath()
+	info, err := os.Stat(projectMetadataFolderPath)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("ProjectError: the \".levelcraft\" is not a folder")
+	}
+
+	// validate the project metadata file
+	projectFilePath := filepath.Join(projectMetadataFolderPath, projectMetadataFile)
 	data, err := os.ReadFile(projectFilePath) // #nosec G304 -- Filename is an internal constant; the path is constructed from validated project data.
 	if err != nil {
 		return err
@@ -103,12 +94,24 @@ func (fbp *FileBasedProject) ValidateProject() error {
 	if err != nil {
 		return err
 	}
-	gamePath := filepath.Join(fbp.projectRoot, GameFile)
-	_, err = os.Stat(gamePath)
-	if err != nil {
-		return err
-	}
-	return nil
+
+	// validate the scenes
+	sceneManager := fbp.GetSceneManager()
+	return sceneManager.Validate()
+}
+
+func (fbp *FileBasedProject) GetSceneManager() scene.SceneManager {
+	return scene.NewFileBasedSceneManager(
+		fbp.getSceneFolderPath(), fbp.compRegistry,
+	)
+}
+
+func (fbp *FileBasedProject) getProjectMetadataFolderPath() string {
+	return filepath.Join(fbp.projectRoot, projectMetadataFolder)
+}
+
+func (fbp *FileBasedProject) getSceneFolderPath() string {
+	return filepath.Join(fbp.projectRoot, projectScenesFolder)
 }
 
 var _ Project = &FileBasedProject{}
