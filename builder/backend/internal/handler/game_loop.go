@@ -17,7 +17,6 @@ import (
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/project"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/queue"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/simulationhandler"
-	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 )
 
 // The game loop is where all the command and event processing happens
@@ -261,7 +260,7 @@ func processEvents(
 }
 
 func InitializeGameLoop(gamestateManager *gamestatemanager.GameStateManager) error {
-	scene, err := project.GetActiveProject().LoadGameSceneByParentAndName("", projectmanager.GameFile)
+	scene, err := project.GetActiveProject().GetSceneManager().Load()
 	if err != nil {
 		return err
 	}

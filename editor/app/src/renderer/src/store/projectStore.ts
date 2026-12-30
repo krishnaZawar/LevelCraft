@@ -85,16 +85,13 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
 
     try {
       const root = await window.api.project.getRoot()
+      const path = joinPath(root, trimmed)
+      // The backend creates the project and makes it the active one, so
+      // there is nothing to open afterwards.
       await apiCreateProject(root, trimmed)
-      // Manifest was written by the backend; main reads it for the UI summary.
-      const result = await window.api.project.openFromPath(joinPath(root, trimmed))
-      if (!result.ok) {
-        await get().refreshProjects()
-        set({ error: result.message, isLoading: false })
-        return false
-      }
+      const project = await window.api.project.recordOpened(path)
       await loadGame()
-      set({ activeProject: result.project, isLoading: false })
+      set({ activeProject: project, isLoading: false })
       return true
     } catch (err) {
       await get().refreshProjects()
@@ -112,20 +109,23 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     set({ isLoading: true, error: null })
     await closeBackendProjectIfOpen()
 
-    const result = await window.api.project.openFromPath(path)
-    if (!result.ok) {
-      set({ error: result.message, isLoading: false })
-      return false
-    }
+    // The backend decides whether a folder is a project. Nothing is recorded
+    // as opened until it has said so.
     try {
-      await apiLoadProject(result.project.path)
+      await apiLoadProject(path)
       await loadGame()
     } catch (err) {
+      // A folder it will not open is worth dropping from the history, so the
+      // list stops offering something that cannot be opened.
+      await window.api.project.forget(path)
+      await get().refreshProjects()
       await get().checkBackend()
       set({ error: (err as Error).message, isLoading: false })
       return false
     }
-    set({ activeProject: result.project, isLoading: false })
+
+    const project = await window.api.project.recordOpened(path)
+    set({ activeProject: project, isLoading: false })
     return true
   },
 

@@ -3,26 +3,14 @@
 // are three separate build targets and only the renderer has an alias
 // resolver configured for its own source tree.
 
-export interface ProjectManifest {
-  id: string
-  name: string
-  schemaVersion: number
-  createdAt: string
-  lastOpenedAt: string
-}
-
+// A project the editor has opened before. This is the editor's own history,
+// not project data: the backend owns a project's metadata and layout, and
+// the name here is simply its folder's.
 export interface ProjectSummary {
-  id: string
   name: string
   path: string
   lastOpenedAt: string
 }
-
-export type ProjectOperationError = 'invalid-project' | 'io-error'
-
-export type ProjectApiResult =
-  | { ok: true; project: ProjectSummary }
-  | { ok: false; error: ProjectOperationError; message: string }
 
 // Slot for a throwaway run project. The editor backend creates/deletes the
 // project at `path`; main only reserves the parent dir + a unique name.
@@ -41,8 +29,12 @@ export interface LevelCraftApi {
   platform: NodeJS.Platform
   project: {
     getRoot: () => Promise<string>
+    /** Projects opened before, newest first; ones since removed are dropped. */
     list: () => Promise<ProjectSummary[]>
-    openFromPath: (path: string) => Promise<ProjectApiResult>
+    /** Records a project as opened. Called once the backend has accepted it. */
+    recordOpened: (path: string) => Promise<ProjectSummary>
+    /** Drops a project from the history, for one the backend will not open. */
+    forget: (path: string) => Promise<void>
     browseForFolder: () => Promise<string | null>
   }
   window: {

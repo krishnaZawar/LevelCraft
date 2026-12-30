@@ -2,19 +2,23 @@ import { dialog, ipcMain } from 'electron'
 import {
   allocateTempProject,
   clearTempProject,
-  getProjectsRoot,
+  ensureProjectsRoot,
+  forgetProject,
   listProjects,
-  openProjectFromPath
+  recordProjectOpened
 } from './project'
 
 export function registerProjectIpcHandlers(): void {
-  ipcMain.handle('project:getRoot', () => getProjectsRoot())
+  // Created on demand: a new project is about to be written into it.
+  ipcMain.handle('project:getRoot', () => ensureProjectsRoot())
 
   ipcMain.handle('project:list', () => listProjects())
 
-  ipcMain.handle('project:openFromPath', (_event, projectPath: string) =>
-    openProjectFromPath(projectPath)
+  ipcMain.handle('project:recordOpened', (_event, projectPath: string) =>
+    recordProjectOpened(projectPath)
   )
+
+  ipcMain.handle('project:forget', (_event, projectPath: string) => forgetProject(projectPath))
 
   ipcMain.handle('project:browseForFolder', async () => {
     const result = await dialog.showOpenDialog({

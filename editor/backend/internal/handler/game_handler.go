@@ -9,7 +9,6 @@ import (
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/logger"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/project"
-	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
 )
 
 var ls = logger.Get()
@@ -40,7 +39,7 @@ func HandleSaveGame(ctx *fiber.Ctx) error {
 		ls.ErrorWith(err).Msg("no gamescene loaded for save")
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("no gamescene loaded for save"))
 	}
-	err = activeProject.SaveGameSceneByParentAndName("", projectmanager.GameFile, &scene)
+	err = activeProject.GetSceneManager().Save(&scene)
 	if err != nil {
 		ls.ErrorWith(err).Msg("Failed to save game")
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("internal server error"))
@@ -60,7 +59,7 @@ func HandleLoadGame(ctx *fiber.Ctx) error {
 		ls.Error().Msg("no project loaded for scene loading")
 		return ctx.Status(http.StatusNotFound).JSON(entity.NewErrorResponse("no project loaded for scene loading"))
 	}
-	scene, err := activeProject.LoadGameSceneByParentAndName("", projectmanager.GameFile)
+	scene, err := activeProject.GetSceneManager().Load()
 	if err != nil {
 		ls.ErrorWith(err).Msg("failed to load game")
 		return ctx.Status(http.StatusInternalServerError).JSON(entity.NewErrorResponse("failed to load game"))
