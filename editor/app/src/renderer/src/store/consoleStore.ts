@@ -1,10 +1,9 @@
 import { create } from 'zustand'
 import { openLogStream, type LogStream } from '../api/gameLogApi'
-import { isOrchestratorAvailable } from '../api/orchestratorApi'
 import type { LevelFilter, LogEntry } from './consoleLogs'
 
-// Matches the orchestrator's own per-run cap. Keeping more here would only
-// hold rows the orchestrator has already dropped from its replay.
+// Matches the backend's own per-run cap. Keeping more here would only hold
+// rows the backend has already dropped from its replay.
 const MAX_ENTRIES = 2000
 
 interface ConsoleStoreState {
@@ -38,14 +37,14 @@ export const useConsoleStore = create<ConsoleStoreState>((set) => ({
   levels: { info: true, warn: true, error: true },
 
   connect: () => {
-    if (stream !== null || !isOrchestratorAvailable()) return
+    if (stream !== null) return
     try {
       stream = openLogStream({
         onOpen: () => set({ connected: true }),
         onError: () => set({ connected: false }),
         onEntry: (entry) =>
           set((state) => {
-            // The orchestrator replays its buffer on connect, and EventSource
+            // The backend replays its buffer on connect, and EventSource
             // reconnects on its own, so the same entry can arrive twice.
             if (state.entries.some((existing) => existing.seq === entry.seq)) {
               return state
@@ -57,8 +56,8 @@ export const useConsoleStore = create<ConsoleStoreState>((set) => ({
           })
       })
     } catch {
-      // Running without an orchestrator is a supported way to open the
-      // editor; the console just stays empty.
+      // The console simply stays empty if the stream cannot be opened;
+      // nothing else in the editor depends on it.
       set({ connected: false })
     }
   },
@@ -87,8 +86,8 @@ export const useConsoleStore = create<ConsoleStoreState>((set) => ({
     })
 }))
 
-// Starts a fresh console for a new run. The orchestrator clears its own
-// buffer at the same moment, so the two stay in step.
+// Starts a fresh console for a new run. The editor backend clears its own
+// buffer when the run is prepared, so the two stay in step.
 export function resetConsoleForRun(): void {
   const { clear, connect, setOpen } = useConsoleStore.getState()
   clear()

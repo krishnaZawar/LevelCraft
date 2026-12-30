@@ -1,7 +1,10 @@
-import { ORCHESTRATOR_UNAVAILABLE_MESSAGE, isOrchestratorAvailable } from './orchestratorApi'
 import type { LogEntry } from '../store/consoleLogs'
 
-const ORCHESTRATOR_BASE_URL = window.api?.orchestrator.getBaseUrl() ?? ''
+// The editor backend serves these, not the orchestrator. The builder writes
+// its user-facing diagnostics to stdout, which the orchestrator wires to the
+// editor backend's stdin when it spawns a run, so the logs reach this app
+// from its own backend like everything else does.
+const EDITOR_BACKEND_BASE_URL = window.api?.backend.getBaseUrl() ?? 'http://localhost:3000'
 
 export interface LogStreamHandlers {
   onEntry: (entry: LogEntry) => void
@@ -18,15 +21,11 @@ export interface LogStream {
 
 // Subscribes to the current run's user-facing logs.
 //
-// The orchestrator replays what the run has logged so far before sending
-// anything new, so opening the console partway through a run still shows
-// everything. EventSource reconnects on its own if the stream drops.
+// The backend replays what the run has logged so far before sending anything
+// new, so opening the console partway through a run still shows everything.
+// EventSource reconnects on its own if the stream drops.
 export function openLogStream(handlers: LogStreamHandlers): LogStream {
-  if (!isOrchestratorAvailable()) {
-    throw new Error(ORCHESTRATOR_UNAVAILABLE_MESSAGE)
-  }
-
-  const source = new EventSource(`${ORCHESTRATOR_BASE_URL}/game/logs`)
+  const source = new EventSource(`${EDITOR_BACKEND_BASE_URL}/game/logs`)
 
   source.addEventListener('open', () => handlers.onOpen?.())
 
