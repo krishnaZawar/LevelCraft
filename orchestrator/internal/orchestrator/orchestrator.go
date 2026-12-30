@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 	"time"
 
@@ -48,6 +49,12 @@ type Orchestrator struct {
 	// process name -> process. Guarded by mu: the monitor loop reads it while
 	// the control API's handlers mutate it from the HTTP server's goroutines
 	processes map[string]*entity.Process
+	// The two ends of the pipe carrying a run's user-facing logs from the
+	// builder to the editor. The orchestrator owns the plumbing because it
+	// owns process creation, but it never reads or writes it: the bytes go
+	// from one child's stdout to the other's stdin.
+	userLogsReader *os.File
+	userLogsWriter *os.File
 }
 
 func NewOrchestrator() *Orchestrator {
@@ -107,7 +114,19 @@ func (o *Orchestrator) start() error {
 	}
 	ls.Info().Msgf("orchestrator control API listening on %s", orchestratorURI)
 
-	if err := o.runProcess(executor.StartEditorBackend); err != nil {
+	// Laid before the editor starts, since it is the editor's stdin. The
+	// orchestrator holds the write end for the life of the application, so
+	// a run ending does not close the editor's stdin and the same pipe
+	// serves every run after it.
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	o.userLogsReader, o.userLogsWriter = reader, writer
+
+	if err := o.runProcess(func() (*entity.Process, error) {
+		return executor.StartEditorBackend(o.userLogsReader)
+	}); err != nil {
 		return err
 	}
 
@@ -132,7 +151,7 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 	}
 
 	if err := o.runProcess(func() (*entity.Process, error) {
-		return executor.StartBuilderBackend(projectPath)
+		return executor.StartBuilderBackend(projectPath, o.userLogsWriter)
 	}); err != nil {
 		o.StopGame()
 		return err

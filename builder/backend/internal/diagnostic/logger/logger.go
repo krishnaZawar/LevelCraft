@@ -1,13 +1,34 @@
 package logger
 
 import (
+	"os"
+
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/base"
 	"github.com/krishnaZawar/LevelCraft/builder/backend/internal/diagnostic"
 	"github.com/krishnaZawar/LevelCraft/utils/logger"
 )
 
+// Diagnostics are split across the two streams by who they are for, so the
+// audience is carried by the channel itself rather than by a field someone
+// downstream has to filter on.
+//
+//   - stdout is the player's channel. The editor reads it and shows it in
+//     its console, so nothing internal may go here.
+//   - stderr is ours. It stays in the terminal the application was started
+//     from, which is where engine work happens.
 type Logger struct {
-	log *logger.Logger
+	user      *logger.Logger
+	developer *logger.Logger
+}
+
+// picks the stream a diagnostic belongs on. Anything not explicitly meant
+// for the user is ours, so a missing audience cannot leak internals into
+// somebody's game console.
+func (ls *Logger) loggerFor(audience diagnostic.Audience) *logger.Logger {
+	if audience == diagnostic.Audience_User {
+		return ls.user
+	}
+	return ls.developer
 }
 
 // Handles the diagnostic data passed to it
@@ -17,14 +38,16 @@ func (ls *Logger) Handle(d *diagnostic.Diagnostic) {
 		return
 	}
 
+	log := ls.loggerFor(d.Audience)
+
 	var logEvent *logger.LogEvent
 	switch d.Level {
 	case diagnostic.Level_Info:
-		logEvent = ls.log.Info()
+		logEvent = log.Info()
 	case diagnostic.Level_Warn:
-		logEvent = ls.log.Warn()
+		logEvent = log.Warn()
 	case diagnostic.Level_Error:
-		logEvent = ls.log.Error()
+		logEvent = log.Error()
 	default:
 		return
 	}
@@ -53,7 +76,8 @@ func (ls *Logger) Handle(d *diagnostic.Diagnostic) {
 }
 
 var ls = &Logger{
-	log: logger.New(base.ServiceName),
+	user:      logger.NewWithOutput(base.ServiceName, os.Stdout),
+	developer: logger.NewWithOutput(base.ServiceName, os.Stderr),
 }
 
 func Get() *Logger {

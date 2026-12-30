@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/entity"
+	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamelog"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamestatemanager"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/project"
 	"github.com/krishnaZawar/LevelCraft/utils/projectmanager"
@@ -112,6 +113,10 @@ func PrepareProjectRunHandler(ctx *fiber.Ctx) error {
 		ls.Error().Msg("empty name passed for the project")
 		return ctx.Status(http.StatusBadRequest).JSON(entity.NewErrorResponse("failed to parse body"))
 	}
+
+	// A run is about to start, so the console begins empty rather than
+	// showing what the last one reported.
+	gamelog.Get().Reset()
 
 	activeProj := project.GetActiveProjectManager().GetActiveProject()
 

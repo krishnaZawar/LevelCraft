@@ -2,6 +2,7 @@ package entity
 
 import (
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 )
@@ -36,4 +37,13 @@ type CommandConfig struct {
 	Args []string // args passed to the executable
 	Port string   // port on which the process should listen for health check
 	Env  []string // extra env vars, added on top of the parent's environment
+	// Where the process's stdout and stdin are wired. Left nil they are the
+	// orchestrator's own stdout and no input at all.
+	//
+	// These carry the game's user-facing logs: the builder's stdout is the
+	// editor's stdin, so the two ends of one pipe. The orchestrator sets
+	// them up at spawn and the bytes travel between the processes without
+	// passing through it.
+	Stdout io.Writer
+	Stdin  io.Reader
 }

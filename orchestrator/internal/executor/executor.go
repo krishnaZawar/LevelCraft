@@ -45,6 +45,16 @@ func buildAndRunProcess(processName string, comm *entity.CommandConfig) (*entity
 	cmd := exec.Command(comm.Name, comm.Args...) //nolint:gosec // subprocess launched with internal commandConfigs, no tainted inputs or agrs
 	cmd.Dir = comm.Pwd
 	cmd.Stdout = os.Stdout
+	// Always the terminal the application was started from. A child's stderr
+	// carries the engine's own diagnostics and anything Go prints as it
+	// dies, and leaving it unset would send both to /dev/null.
+	cmd.Stderr = os.Stderr
+	if comm.Stdout != nil {
+		cmd.Stdout = comm.Stdout
+	}
+	if comm.Stdin != nil {
+		cmd.Stdin = comm.Stdin
+	}
 	if len(comm.Env) > 0 {
 		cmd.Env = append(os.Environ(), comm.Env...)
 	}

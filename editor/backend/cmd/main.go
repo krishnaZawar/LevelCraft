@@ -1,11 +1,14 @@
 package main
 
 import (
+	"os"
+
 	"flag"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/gamelog"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/inputmapping"
 	"github.com/krishnaZawar/LevelCraft/editor/backend/internal/router"
 )
@@ -29,6 +32,12 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	// The orchestrator hands this process the builder's stdout as its own
+	// stdin, so the running game's user-facing logs arrive here without
+	// either of us relaying them. Reads for the life of the editor: the
+	// pipe stays open across runs.
+	go gamelog.Read(os.Stdin, gamelog.Get())
 
 	router.CreateRoutes(app)
 
