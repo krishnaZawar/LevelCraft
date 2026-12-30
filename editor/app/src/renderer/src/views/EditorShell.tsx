@@ -20,8 +20,11 @@ import {
   X
 } from 'lucide-react'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import type { PanelImperativeHandle } from 'react-resizable-panels'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
+import ConsolePanel from './ConsolePanel'
+import { useConsoleStore } from '@/store/consoleStore'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -773,12 +776,27 @@ function Workspace(): React.JSX.Element {
   )
 }
 
+// the heading alone, when the console is collapsed
+const CONSOLE_HEADING_SIZE = '37px'
+
 function EditorShell(): React.JSX.Element {
   const fetchGameState = useEditorStore((state) => state.fetchGameState)
+  const consoleOpen = useConsoleStore((state) => state.open)
+  const setConsoleOpen = useConsoleStore((state) => state.setOpen)
+  const consolePanel = useRef<PanelImperativeHandle>(null)
 
   useEffect(() => {
     void fetchGameState()
   }, [fetchGameState])
+
+  // The heading's chevron and a run starting both drive this through the
+  // store; dragging the handle reports back the other way via onResize.
+  useEffect(() => {
+    const panel = consolePanel.current
+    if (!panel) return
+    if (consoleOpen && panel.isCollapsed()) panel.expand()
+    if (!consoleOpen && !panel.isCollapsed()) panel.collapse()
+  }, [consoleOpen])
 
   return (
     <div className="bg-background text-foreground flex h-screen flex-col">
@@ -797,7 +815,31 @@ function EditorShell(): React.JSX.Element {
           <ResizablePanel defaultSize="62%">
             <div className="flex h-full flex-col overflow-hidden">
               <WorkspaceToolbar />
-              <Workspace />
+              <ResizablePanelGroup orientation="vertical">
+                <ResizablePanel defaultSize="70%" minSize="25%">
+                  {/* Workspace sizes itself with flex-1, so it needs a flex
+                      column to fill rather than the panel's plain div. */}
+                  <div className="flex h-full flex-col overflow-hidden">
+                    <Workspace />
+                  </div>
+                </ResizablePanel>
+
+                <ResizableHandle withHandle />
+
+                {/* Collapsed to its heading until a run has something to say,
+                    so the canvas keeps the room by default. */}
+                <ResizablePanel
+                  panelRef={consolePanel}
+                  collapsible
+                  collapsedSize={CONSOLE_HEADING_SIZE}
+                  defaultSize={CONSOLE_HEADING_SIZE}
+                  minSize="15%"
+                  maxSize="60%"
+                  onResize={() => setConsoleOpen(!(consolePanel.current?.isCollapsed() ?? true))}
+                >
+                  <ConsolePanel />
+                </ResizablePanel>
+              </ResizablePanelGroup>
             </div>
           </ResizablePanel>
 
