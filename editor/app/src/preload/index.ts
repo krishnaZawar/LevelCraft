@@ -7,7 +7,8 @@ const api: LevelCraftApi = {
   project: {
     getRoot: () => ipcRenderer.invoke('project:getRoot'),
     list: () => ipcRenderer.invoke('project:list'),
-    openFromPath: (path) => ipcRenderer.invoke('project:openFromPath', path),
+    recordOpened: (path) => ipcRenderer.invoke('project:recordOpened', path),
+    forget: (path) => ipcRenderer.invoke('project:forget', path),
     browseForFolder: () => ipcRenderer.invoke('project:browseForFolder')
   },
   window: {
