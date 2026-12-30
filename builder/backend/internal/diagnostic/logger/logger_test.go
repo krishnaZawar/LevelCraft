@@ -35,7 +35,8 @@ func Test_Handle(t *testing.T) {
 	t.Run("diagnostic passed is nil", func(t *testing.T) {
 		var buf bytes.Buffer
 		ls = &Logger{
-			log: logger.NewWithOutput(srvName, &buf),
+			user:      logger.NewWithOutput(srvName, &buf),
+			developer: logger.NewWithOutput(srvName, &buf),
 		}
 
 		ls.Handle(nil)
@@ -45,7 +46,8 @@ func Test_Handle(t *testing.T) {
 	t.Run("invalid level is passed", func(t *testing.T) {
 		var buf bytes.Buffer
 		ls = &Logger{
-			log: logger.NewWithOutput(srvName, &buf),
+			user:      logger.NewWithOutput(srvName, &buf),
+			developer: logger.NewWithOutput(srvName, &buf),
 		}
 
 		ls.Handle(&diagnostic.Diagnostic{
@@ -174,7 +176,8 @@ func Test_Handle(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				var buf bytes.Buffer
 				ls := &Logger{
-					log: logger.NewWithOutput(srvName, &buf),
+					user:      logger.NewWithOutput(srvName, &buf),
+					developer: logger.NewWithOutput(srvName, &buf),
 				}
 				ls.Handle(tt.passedDiagnostic)
 
@@ -188,6 +191,71 @@ func Test_Handle(t *testing.T) {
 				assert.Equal(t, tt.expectedLogEntry.Message, foundLogEnty.Message)
 				assert.Equal(t, tt.expectedLogEntry.Metadata, foundLogEnty.Metadata)
 			})
+		}
+	})
+}
+
+// The editor reads the builder's stdout and shows it to whoever is making
+// the game, so what lands on which stream is the whole of the audience
+// contract: nothing internal may reach stdout.
+func Test_HandleSplitsStreamsByAudience(t *testing.T) {
+	const srvName = "test-srv"
+
+	handle := func(d *diagnostic.Diagnostic) (string, string) {
+		var user, developer bytes.Buffer
+		split := &Logger{
+			user:      logger.NewWithOutput(srvName, &user),
+			developer: logger.NewWithOutput(srvName, &developer),
+		}
+		split.Handle(d)
+		return user.String(), developer.String()
+	}
+
+	t.Run("a user diagnostic goes to stdout alone", func(t *testing.T) {
+		user, developer := handle(
+			diagnostic.NewDiagnostic(diagnostic.Level_Warn, "no Health to damage").
+				ForAudience(diagnostic.Audience_User),
+		)
+		assert.Contains(t, user, "no Health to damage")
+		assert.Empty(t, developer)
+	})
+
+	t.Run("a developer diagnostic goes to stderr alone", func(t *testing.T) {
+		user, developer := handle(
+			diagnostic.NewDiagnostic(diagnostic.Level_Error, "websocket write failed").
+				ForAudience(diagnostic.Audience_Developer),
+		)
+		assert.Contains(t, developer, "websocket write failed")
+		assert.Empty(t, user, "internal detail must not reach the player's console")
+	})
+
+	// Forgetting the audience should fail closed, towards us, rather than
+	// putting engine internals in somebody's game console.
+	t.Run("a diagnostic with no audience goes to stderr", func(t *testing.T) {
+		user, developer := handle(diagnostic.NewDiagnostic(diagnostic.Level_Info, "untagged"))
+		assert.Contains(t, developer, "untagged")
+		assert.Empty(t, user)
+	})
+
+	t.Run("an unknown audience goes to stderr", func(t *testing.T) {
+		user, developer := handle(
+			diagnostic.NewDiagnostic(diagnostic.Level_Info, "odd audience").
+				ForAudience(diagnostic.Audience("someone-else")),
+		)
+		assert.Contains(t, developer, "odd audience")
+		assert.Empty(t, user)
+	})
+
+	t.Run("every level reaches the user stream", func(t *testing.T) {
+		for _, level := range []diagnostic.Level{
+			diagnostic.Level_Info, diagnostic.Level_Warn, diagnostic.Level_Error,
+		} {
+			user, developer := handle(
+				diagnostic.NewDiagnostic(level, "for the player").
+					ForAudience(diagnostic.Audience_User),
+			)
+			assert.Contains(t, user, string(level))
+			assert.Empty(t, developer)
 		}
 	})
 }

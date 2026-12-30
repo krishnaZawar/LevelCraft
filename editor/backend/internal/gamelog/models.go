@@ -1,12 +1,12 @@
 package gamelog
 
-// Audience marks who a builder diagnostic was written for. Only the user's
-// own logs are kept for the editor; the developer ones stay in the terminal.
-const audienceUser = "user"
+// The builder splits its diagnostics across its two streams: stdout is the
+// player's channel and stderr is the engine's. The editor is handed the
+// stdout end, so everything arriving here is already meant for the user and
+// nothing needs filtering by audience.
 
 // metadata keys the builder's diagnostic logger writes
 const (
-	keyAudience      = "audience"
 	keyGameobjectID  = "gameobjectID"
 	keyComponentName = "componentName"
 	keySource        = "source"
@@ -15,7 +15,7 @@ const (
 
 // Entry is one user-facing log line, as the editor's console receives it.
 type Entry struct {
-	// Monotonic within a run, so the editor can tell replayed entries from
+	// Monotonic within a run, so the console can tell replayed entries from
 	// new ones and drop anything it has already drawn.
 	Seq           int64  `json:"seq"`
 	Level         string `json:"level"`
@@ -40,11 +40,6 @@ func (r rawLog) metaString(key string) string {
 		return value
 	}
 	return ""
-}
-
-// reports whether this log was written for the user rather than for us
-func (r rawLog) forUser() bool {
-	return r.metaString(keyAudience) == audienceUser
 }
 
 func (r rawLog) toEntry(seq int64) Entry {
