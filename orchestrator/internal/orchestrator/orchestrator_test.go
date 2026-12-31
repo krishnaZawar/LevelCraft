@@ -269,28 +269,39 @@ func Test_Monitor_EditorFailureOutranksBuilderFailure(t *testing.T) {
 }
 
 func Test_IsGameRunning(t *testing.T) {
-	t.Run("no builder processes", func(t *testing.T) {
+	t.Run("no game running", func(t *testing.T) {
 		o := NewOrchestrator()
-		o.processes[base.Process_EditorBackend] = &entity.Process{Name: base.Process_EditorBackend}
+		o.processes[base.Process_EditorBackend] = &entity.Process{
+			Name: base.Process_EditorBackend,
+		}
 
 		if o.IsGameRunning() {
 			t.Fatal("IsGameRunning() = true with only editor processes tracked, want false")
 		}
 	})
 
-	t.Run("builder process tracked", func(t *testing.T) {
+	t.Run("game running", func(t *testing.T) {
 		o := NewOrchestrator()
-		o.processes[base.Process_BuilderBackend] = &entity.Process{Name: base.Process_BuilderBackend}
+		o.runGameState = gameRunState_running
+		o.processes[base.Process_BuilderBackend] = &entity.Process{
+			Name: base.Process_BuilderBackend,
+		}
 
 		if !o.IsGameRunning() {
-			t.Fatal("IsGameRunning() = false with a builder process tracked, want true")
+			t.Fatal("IsGameRunning() = false while game run state is running, want true")
 		}
 	})
 }
 
 func Test_RunGame_RejectsASecondRun(t *testing.T) {
 	o := NewOrchestrator()
-	o.processes[base.Process_BuilderBackend] = &entity.Process{Name: base.Process_BuilderBackend}
+
+	existingProcess := &entity.Process{
+		Name: base.Process_BuilderBackend,
+	}
+
+	o.runGameState = gameRunState_running
+	o.processes[base.Process_BuilderBackend] = existingProcess
 
 	err := o.RunGame("scene.json")
 
@@ -298,9 +309,18 @@ func Test_RunGame_RejectsASecondRun(t *testing.T) {
 		t.Fatalf("RunGame() error = %v, want %v", err, ErrGameAlreadyRunning)
 	}
 
-	// The already-running game must survive a rejected second request.
+	// The already-running game must survive a rejected second run.
 	if !o.IsGameRunning() {
 		t.Fatal("the running game was torn down by a rejected second run")
+	}
+
+	process, ok := o.getProcess(base.Process_BuilderBackend)
+	if !ok {
+		t.Fatal("existing builder process was removed by a rejected second run")
+	}
+
+	if process != existingProcess {
+		t.Fatal("existing builder process was replaced by a rejected second run")
 	}
 }
 

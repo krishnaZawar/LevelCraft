@@ -28,6 +28,22 @@ const (
 	applicationState_editorExit  applicationState = "editorExit"  // one of the editor processes exit
 )
 
+// handles the game run lifecycle
+type gameRunState string
+
+const (
+	gameRunState_running gameRunState = "running" // states that the game run has started
+	gameRunState_stopped gameRunState = "stopped" // game run has stopped
+)
+
+// manages the orchestrators lifecycle
+type orchestratorState string
+
+const (
+	orchestratorState_active   orchestratorState = "active"   // orchestrator is active
+	orchestratorState_shutdown orchestratorState = "shutdown" // orchestrator is in shutdown
+)
+
 // the processes that make up a game run, in startup order
 // Reversed for shutdown, so a frontend stops before the backend it talks to
 var builderProcesses = []string{
@@ -44,6 +60,14 @@ var editorProcesses = []string{
 // Orchestrator handles the application lifecycle and lifecycle of all its processes
 // Every process is spawned and reaped here, so this stays the single record
 type Orchestrator struct {
+	// avoids concurrently running multiple game processes until thwe process becomes active and trackable
+	runGameMu    sync.RWMutex
+	runGameState gameRunState
+
+	// tracks the orchestrator state to avoid creating processes during shutdown
+	orchMu    sync.Mutex
+	orchState orchestratorState
+
 	mu sync.Mutex
 	// process name -> process. Guarded by mu: the monitor loop reads it while
 	// the control API's handlers mutate it from the HTTP server's goroutines
@@ -52,7 +76,9 @@ type Orchestrator struct {
 
 func NewOrchestrator() *Orchestrator {
 	return &Orchestrator{
-		processes: make(map[string]*entity.Process),
+		orchState:    orchestratorState_active,
+		runGameState: gameRunState_stopped,
+		processes:    make(map[string]*entity.Process),
 	}
 }
 
@@ -127,20 +153,25 @@ func (o *Orchestrator) start() error {
 // RunGame starts the builder processes for the scene at projectPath
 // One game at a time: a second request is rejected, not silently swapped in
 func (o *Orchestrator) RunGame(projectPath string) error {
-	if o.IsGameRunning() {
+	o.runGameMu.Lock()
+	defer o.runGameMu.Unlock()
+
+	if o.runGameState != gameRunState_stopped {
 		return ErrGameAlreadyRunning
 	}
+
+	o.runGameState = gameRunState_running
 
 	if err := o.runProcess(func() (*entity.Process, error) {
 		return executor.StartBuilderBackend(projectPath)
 	}); err != nil {
-		o.StopGame()
+		o.stopGameMutexLocked()
 		return err
 	}
 
 	builderBackend, ok := o.getProcess(base.Process_BuilderBackend)
 	if !ok {
-		o.StopGame()
+		o.stopGameMutexLocked()
 		return errors.New("builder backend process not found")
 	}
 
@@ -148,7 +179,7 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 		return executor.StartBuilderFrontend(builderBackend.CommunicationURI)
 	}); err != nil {
 		// tear the half-started run down so the next one starts clean
-		o.StopGame()
+		o.stopGameMutexLocked()
 		return err
 	}
 
@@ -159,19 +190,24 @@ func (o *Orchestrator) RunGame(projectPath string) error {
 // StopGame stops every process belonging to the current game run
 // Safe with nothing running, so it also serves as the failed-run cleanup path
 func (o *Orchestrator) StopGame() {
-	o.exitProcesses(reverse(builderProcesses))
+	o.runGameMu.Lock()
+	defer o.runGameMu.Unlock()
+
+	o.stopGameMutexLocked()
 }
 
-// IsGameRunning reports whether any builder process is currently tracked
+// stops the game run
+// this function assumes that run game mutex is held
+func (o *Orchestrator) stopGameMutexLocked() {
+	o.exitProcesses(reverse(builderProcesses))
+	o.runGameState = gameRunState_stopped
+}
+
+// IsGameRunning reports whether the game run is active or not
 func (o *Orchestrator) IsGameRunning() bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	for _, name := range builderProcesses {
-		if _, ok := o.processes[name]; ok {
-			return true
-		}
-	}
-	return false
+	o.runGameMu.Lock()
+	defer o.runGameMu.Unlock()
+	return o.runGameState != gameRunState_stopped
 }
 
 // monitors all the processes are working fine via healthChecks
@@ -219,6 +255,15 @@ func (o *Orchestrator) getProcess(name string) (*entity.Process, bool) {
 
 // functional abstraction to call the execution function for process creation
 func (o *Orchestrator) runProcess(fn func() (*entity.Process, error)) error {
+	o.orchMu.Lock()
+	defer o.orchMu.Unlock()
+	if o.orchState != orchestratorState_active {
+		return errors.New("orchestrator not in active state to run processes")
+	}
+	if fn == nil {
+		return errors.New("nil function passed to run process")
+	}
+
 	process, err := fn()
 	if err != nil {
 		return err
@@ -231,6 +276,10 @@ func (o *Orchestrator) runProcess(fn func() (*entity.Process, error)) error {
 
 // exits the application in the intended order or graceful process cleanup
 func (o *Orchestrator) exitApplication() {
+	o.orchMu.Lock()
+	o.orchState = orchestratorState_shutdown
+	o.orchMu.Unlock()
+
 	// torn down first: started last, and depended on by nothing else
 	o.StopGame()
 	// stop order: frontend before backend, since frontend depends on it
